@@ -72,6 +72,7 @@ a = Analysis(
         "ugreen_app.mixin_qnap_smb",
         *(["ugreen_app.win_smb_peer"] if sys.platform != "darwin" else []),
         "ugreen_app.mixin_explorer",
+        "ugreen_app.transfer_filter",
         "ugreen_app.mixin_transfer",
         "ugreen_app.rounded_ui",
         "ugreen_app.i18n",

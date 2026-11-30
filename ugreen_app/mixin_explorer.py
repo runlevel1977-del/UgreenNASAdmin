@@ -1930,6 +1930,72 @@ class MixinExplorer:
         dw.wait_window()
         return result["path"]
 
+    def _ask_transfer_extensions(self) -> tuple[str, ...] | None:
+        """Ask which extensions to keep. None means cancel, () means every file."""
+        from ugreen_app.transfer_filter import ExtensionFilterError, parse_extensions
+
+        while True:
+            raw = simpledialog.askstring(
+                self.t("msg.ext_filter_title"),
+                self.t("msg.ext_filter_prompt"),
+                parent=self.root,
+            )
+            if raw is None:
+                return None
+            try:
+                return parse_extensions(raw)
+            except ExtensionFilterError as exc:
+                messagebox.showerror(
+                    self.t("msg.ext_filter_title"),
+                    self.t("msg.ext_filter_bad", token=exc.token),
+                    parent=self.root,
+                )
+
+    def _confirm_extension_filter(self, extensions: tuple[str, ...], match: int, skip: int) -> bool:
+        """Show how many folder files match. An empty filter needs no question."""
+        if not extensions:
+            return True
+        return bool(
+            messagebox.askyesno(
+                self.t("msg.ext_filter_title"),
+                self.t(
+                    "msg.ext_filter_confirm",
+                    exts=", ".join(extensions),
+                    match=match,
+                    skip=skip,
+                ),
+                parent=self.root,
+            )
+        )
+
+    def _stop_extension_filter(self, extensions: tuple[str, ...], match: int, skip: int) -> bool:
+        """Tell the user why a filtered folder transfer will not start."""
+        if match == 0 and skip == 0:
+            messagebox.showinfo(
+                self.t("msg.ext_filter_title"),
+                self.t("msg.ext_filter_empty_tree"),
+                parent=self.root,
+            )
+            return True
+        if match == 0:
+            messagebox.showinfo(
+                self.t("msg.ext_filter_title"),
+                self.t("msg.ext_filter_none", exts=", ".join(extensions)),
+                parent=self.root,
+            )
+            return True
+        return False
+
+    def _tree_selection_has_folder(self, tree) -> bool:
+        """Return True when the selection contains a NAS folder or volume."""
+        folder = self._explorer_type("folder")
+        drive = self._explorer_type("drive")
+        for iid in tree.selection():
+            vals = tree.item(iid, "values") or ()
+            if folder in vals or drive in vals:
+                return True
+        return False
+
     def explorer_nas_copy_to(self) -> None:
         """Copy selected NAS items into a destination folder (right-click)."""
         self._explorer_nas_transfer("copy")
@@ -1970,14 +2036,60 @@ class MixinExplorer:
         if self._nas_clip_dest_inside_source(dest, sources):
             messagebox.showwarning(self.t("msg.nas_paste_title"), self.t("msg.nas_paste_inside"))
             return
+        folder_kind = self._explorer_type("folder")
+        drive_kind = self._explorer_type("drive")
+        is_dir: dict[str, bool] = {}
+        for iid in self.tree.selection():
+            path = self._nas_clip_norm_path(self.get_full_path(iid))
+            vals = self.tree.item(iid, "values") or ()
+            is_dir[path] = folder_kind in vals or drive_kind in vals
+        extensions: tuple[str, ...] = ()
+        filter_match = 0
+        filter_skip = 0
+        if mode == "copy" and any(is_dir.get(src) for src in sources):
+            asked = self._ask_transfer_extensions()
+            if asked is None:
+                return
+            extensions = asked
+        if extensions:
+            from ugreen_app.transfer_filter import parse_remote_count, remote_count_script
+
+            dirs = [src for src in sources if is_dir.get(src)]
+            self.set_status(self.t("status.ext_filter_count"))
+            self.root.update_idletasks()
+            counted = self.run_ssh_cmd_ex(
+                remote_count_script(dirs, extensions),
+                True,
+                update_status=False,
+                command_timeout=120,
+            )
+            parsed = parse_remote_count(counted.output or "")
+            if (not counted.ok) or parsed is None:
+                detail = ((counted.output or "").strip() or self.t("msg.nas_paste_fail"))[-800:]
+                messagebox.showerror(
+                    self.t("msg.ext_filter_title"),
+                    self.t("msg.ext_filter_count_fail", detail=detail),
+                    parent=self.root,
+                )
+                return
+            filter_match, filter_skip = parsed
+            file_sources = [src for src in sources if not is_dir.get(src)]
+            if filter_match == 0 and not file_sources:
+                self._stop_extension_filter(extensions, filter_match, filter_skip)
+                return
         preview = "\n".join(sources[:8])
         if len(sources) > 8:
             preview += f"\n... +{len(sources) - 8}"
         confirm_key = "msg.nas_paste_confirm_move" if mode == "move" else "msg.nas_paste_confirm_copy"
-        if not messagebox.askyesno(
-            self.t("msg.nas_paste_title"),
-            self.t(confirm_key, n=len(sources), dest=dest, preview=preview),
-        ):
+        confirm_body = self.t(confirm_key, n=len(sources), dest=dest, preview=preview)
+        if extensions:
+            confirm_body += self.t(
+                "msg.ext_filter_nas_extra",
+                exts=", ".join(extensions),
+                match=filter_match,
+                skip=filter_skip,
+            )
+        if not messagebox.askyesno(self.t("msg.nas_paste_title"), confirm_body):
             return
         self._nas_clip_busy = True
         self.set_status(self.t("status.nas_paste_running"))
@@ -2010,6 +2122,10 @@ class MixinExplorer:
                     for idx, src in enumerate(sources, start=1):
                         if mode == "move":
                             cmd = f"mv -- {shlex.quote(src)} {shlex.quote(dest)}/"
+                        elif extensions and is_dir.get(src):
+                            from ugreen_app.transfer_filter import rsync_filtered_dir_command
+
+                            cmd = rsync_filtered_dir_command(src, dest, extensions)
                         else:
                             cmd = f"rsync -aH -- {shlex.quote(src)} {shlex.quote(dest)}/"
                         res = self.run_ssh_cmd_ex(cmd, True, update_status=True, long_running=True)
@@ -2315,9 +2431,18 @@ class MixinExplorer:
         self.explorer_local_refresh()
         self.set_status(self.t("msg.pc_deleted_local", n=len(paths)))
 
-    def _collect_local_upload_items_from_paths(self, paths):
+    def _collect_local_upload_items_from_paths(self, paths, extensions: tuple[str, ...] = ()):
+        """Collect upload items. Files picked one by one are always included.
+
+        Returns:
+            items, matching folder files, skipped folder files.
+        """
+        from ugreen_app.transfer_filter import name_matches
+
         items = []
         seen = set()
+        match = 0
+        skip = 0
         for raw in paths:
             p = os.path.normpath(raw)
             if not os.path.exists(p):
@@ -2333,6 +2458,11 @@ class MixinExplorer:
                     continue
                 for root_dir, _, files in os.walk(p):
                     for fn in files:
+                        if extensions and not name_matches(fn, extensions):
+                            skip += 1
+                            continue
+                        if extensions:
+                            match += 1
                         lp = os.path.join(root_dir, fn)
                         rel = os.path.relpath(lp, p).replace("\\", "/")
                         remote_rel = f"{base_name}/{rel}"
@@ -2340,15 +2470,19 @@ class MixinExplorer:
                         if key not in seen:
                             seen.add(key)
                             items.append((lp, remote_rel))
-        return items
+        return items, match, skip
 
-    def _nas_expand_selection_to_download_pairs(self):
-        return self._nas_expand_tree_selection_to_download_pairs(self.tree)
+    def _nas_expand_selection_to_download_pairs(self, extensions: tuple[str, ...] = ()):
+        return self._nas_expand_tree_selection_to_download_pairs(self.tree, extensions)
 
-    def _nas_expand_tree_selection_to_download_pairs(self, tree):
+    def _nas_expand_tree_selection_to_download_pairs(self, tree, extensions: tuple[str, ...] = ()):
+        from ugreen_app.transfer_filter import name_matches
+
         sel = tree.selection()
         pairs = []
         seen_remote = set()
+        folder_match = 0
+        folder_skip = 0
         for item_id in sel:
             path = self.get_full_path_for_tree(tree, item_id)
             vals = tree.item(item_id, "values")
@@ -2372,6 +2506,11 @@ class MixinExplorer:
                         or not line.startswith("/")
                     ):
                         continue
+                    if extensions and not name_matches(posixpath.basename(line), extensions):
+                        folder_skip += 1
+                        continue
+                    if extensions:
+                        folder_match += 1
                     if line not in seen_remote:
                         seen_remote.add(line)
                         try:
@@ -2382,7 +2521,7 @@ class MixinExplorer:
                             rel = posixpath.basename(line)
                         rel = posixpath.normpath(f"{base_name}/{rel}")
                         pairs.append((line, rel.replace("/", os.sep)))
-        return pairs
+        return pairs, folder_match, folder_skip
 
     def _ensure_unique_dst_in_local(self, local_root, rel):
         rel_os = rel.replace("/", os.sep)
@@ -2409,9 +2548,20 @@ class MixinExplorer:
             messagebox.showinfo(self.t("msg.copy_to_nas"), self.t("msg.copy_nas_select_pc"))
             return
         paths = [self._local_item_paths[i] for i in sel if i in self._local_item_paths]
-        items = self._collect_local_upload_items_from_paths(paths)
+        extensions: tuple[str, ...] = ()
+        if any(os.path.isdir(p) for p in paths):
+            asked = self._ask_transfer_extensions()
+            if asked is None:
+                return
+            extensions = asked
+        items, match, skip = self._collect_local_upload_items_from_paths(paths, extensions)
         if not items:
-            messagebox.showinfo(self.t("msg.copy_to_nas"), self.t("msg.copy_nas_no_files"))
+            if extensions:
+                self._stop_extension_filter(extensions, match, skip)
+            else:
+                messagebox.showinfo(self.t("msg.copy_to_nas"), self.t("msg.copy_nas_no_files"))
+            return
+        if extensions and not self._confirm_extension_filter(extensions, match, skip):
             return
         remote_dir = self._explorer_remote_target_dir()
         if not remote_dir:
@@ -2420,9 +2570,20 @@ class MixinExplorer:
         self._start_upload_queue(remote_dir, items, title_suffix="PC → NAS")
 
     def explorer_copy_nas_to_local(self):
-        pairs = self._nas_expand_selection_to_download_pairs()
+        extensions: tuple[str, ...] = ()
+        if self._tree_selection_has_folder(self.tree):
+            asked = self._ask_transfer_extensions()
+            if asked is None:
+                return
+            extensions = asked
+        pairs, match, skip = self._nas_expand_selection_to_download_pairs(extensions)
         if not pairs:
-            messagebox.showinfo(self.t("msg.copy_to_pc"), self.t("msg.copy_pc_select_nas"))
+            if extensions:
+                self._stop_extension_filter(extensions, match, skip)
+            else:
+                messagebox.showinfo(self.t("msg.copy_to_pc"), self.t("msg.copy_pc_select_nas"))
+            return
+        if extensions and not self._confirm_extension_filter(extensions, match, skip):
             return
         if self._local_is_pc_root():
             messagebox.showinfo(self.t("msg.copy_to_pc"), self.t("msg.copy_pc_open_first"))

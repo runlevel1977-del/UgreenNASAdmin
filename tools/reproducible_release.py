@@ -80,6 +80,22 @@ def source_version(root):
     return match.group(1)
 
 
+def inherit_parent_acl(directory: Path) -> None:
+    """Replace a private temp-directory ACL with the parent folder's ACL.
+
+    ``tempfile.mkdtemp`` uses mode ``0o700``. On Windows that is a protected
+    DACL for the owner, SYSTEM and Administrators only. Renaming that
+    directory into the release tree keeps the DACL, so the NAS backup
+    account cannot read the published build.
+
+    Args:
+        directory: Empty directory created with ``mkdtemp``.
+    """
+    if sys.platform != "win32":
+        return
+    subprocess.run(["icacls", str(directory), "/reset"], check=True)
+
+
 def build(root, iscc, output):
     root, iscc, output = Path(root).resolve(), Path(iscc).resolve(), Path(output).absolute()
     if output.exists():
@@ -133,6 +149,7 @@ def build(root, iscc, output):
         output.parent.mkdir(parents=True, exist_ok=True)
         staging = Path(tempfile.mkdtemp(prefix=".ugreen-build-", dir=output.parent))
         try:
+            inherit_parent_acl(staging)
             shutil.copytree(result, staging, dirs_exist_ok=True)
             staging.rename(output)
         finally:

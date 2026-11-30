@@ -634,19 +634,39 @@ class MixinQnapSmb:
                 pass
         self.set_status(self.t("msg.delete_done_nas", n=len(paths)))
 
-    def _n2n_collect_unc_upload_items(self, unc_path: str, *, is_dir: bool) -> list[tuple[str, str]]:
+    def _n2n_collect_unc_upload_items(
+        self,
+        unc_path: str,
+        *,
+        is_dir: bool,
+        extensions: tuple[str, ...] = (),
+    ) -> tuple[list[tuple[str, str]], int, int]:
+        """Collect peer files. A folder filter skips other extensions.
+
+        Returns:
+            items, matching folder files, skipped folder files.
+        """
+        from ugreen_app.transfer_filter import name_matches
+
         root = unc_path.rstrip("\\")
         items: list[tuple[str, str]] = []
         if not is_dir:
             items.append((root, os.path.basename(root)))
-            return items
+            return items, 0, 0
         base_name = os.path.basename(root) or "folder"
+        match = 0
+        skip = 0
         for r, _, files in os.walk(self._win_long_path_local(root)):
             for fn in files:
+                if extensions and not name_matches(fn, extensions):
+                    skip += 1
+                    continue
+                if extensions:
+                    match += 1
                 fp = os.path.join(r, fn)
                 rel = os.path.relpath(fp, root).replace("\\", "/")
                 items.append((fp, f"{base_name}/{rel}".replace("/", os.sep)))
-        return items
+        return items, match, skip
 
     def _n2n_peer_upload_to_ugreen(self) -> None:
         if not self._danger_gate() or self.tree_n2n_peer is None:
@@ -658,16 +678,37 @@ class MixinQnapSmb:
         if not remote_dir:
             messagebox.showinfo(self.t("tab.nas2nas"), self.t("nas2nas.pick_ugreen_folder"), parent=self.root)
             return
+        has_dir = any((self._n2n_peer_meta.get(iid) or {}).get("kind") == "dir" for iid in sel)
+        extensions: tuple[str, ...] = ()
+        if has_dir:
+            asked = self._ask_transfer_extensions()
+            if asked is None:
+                return
+            extensions = asked
         items: list[tuple[str, str]] = []
+        match = 0
+        skip = 0
         for iid in sel:
             meta = self._n2n_peer_meta.get(iid) or {}
             kind = meta.get("kind")
             unc = meta.get("unc")
             if kind not in ("file", "dir") or not unc:
                 continue
-            items.extend(self._n2n_collect_unc_upload_items(unc, is_dir=(kind == "dir")))
+            got, one_match, one_skip = self._n2n_collect_unc_upload_items(
+                unc,
+                is_dir=(kind == "dir"),
+                extensions=extensions if kind == "dir" else (),
+            )
+            items.extend(got)
+            match += one_match
+            skip += one_skip
         if not items:
-            messagebox.showinfo(self.t("tab.nas2nas"), self.t("nas2nas.pick_peer_files"), parent=self.root)
+            if extensions:
+                self._stop_extension_filter(extensions, match, skip)
+            else:
+                messagebox.showinfo(self.t("tab.nas2nas"), self.t("nas2nas.pick_peer_files"), parent=self.root)
+            return
+        if extensions and not self._confirm_extension_filter(extensions, match, skip):
             return
         self._start_upload_queue(remote_dir, items, title_suffix=self.t("nas2nas.upload_peer_to_ugreen"))
 
@@ -708,9 +749,20 @@ class MixinQnapSmb:
         if not dst_base or not dst_base.startswith("\\\\"):
             messagebox.showinfo(self.t("tab.nas2nas"), self.t("nas2nas.pick_peer_folder"), parent=self.root)
             return
-        pairs = self._nas_expand_tree_selection_to_download_pairs(self.tree_n2n_ugreen)
+        extensions: tuple[str, ...] = ()
+        if self._tree_selection_has_folder(self.tree_n2n_ugreen):
+            asked = self._ask_transfer_extensions()
+            if asked is None:
+                return
+            extensions = asked
+        pairs, match, skip = self._nas_expand_tree_selection_to_download_pairs(self.tree_n2n_ugreen, extensions)
         if not pairs:
-            messagebox.showinfo(self.t("tab.nas2nas"), self.t("nas2nas.pick_ugreen_files"), parent=self.root)
+            if extensions:
+                self._stop_extension_filter(extensions, match, skip)
+            else:
+                messagebox.showinfo(self.t("tab.nas2nas"), self.t("nas2nas.pick_ugreen_files"), parent=self.root)
+            return
+        if extensions and not self._confirm_extension_filter(extensions, match, skip):
             return
         srv, shr = self._parse_unc_server_share(dst_base)
         if not srv or not shr:

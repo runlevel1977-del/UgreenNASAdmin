@@ -27,8 +27,23 @@ Desktop **control center** for an **Ugreen (and compatible) NAS** over **SSH**: 
 
 ### Unreleased / upcoming
 
+- **Ugreen NAS Admin Pro 0.8.28:** the built-in manual now explains every button: what it does, what to fill in, what you press, and what appears next.
+- **Deutsch:** Pro **0.8.28** erklärt im Handbuch jeden Knopf: was er macht, was du einträgst, was du drückst und was danach kommt.
+- **Ugreen NAS Admin Pro 0.8.27:** built-in **Manual** button (top right) with a Pro-only guide for the open page, German and English. The free app handbook stays separate.
+- **Deutsch:** Pro **0.8.27** hat oben rechts **Handbuch**. Der Text steckt fest in der Pro-App und erklärt die offene Seite, auf Deutsch und Englisch.
+- **Ugreen NAS Admin Pro 0.8.25:** sidebar tab **Care** — restic 0.20.0 (checksum on the NAS, restore only into a new folder), UPS port 3493, update before/after state, SMART history, VM start/shutdown/snapshot, snapshot-space measurement. Details in [`docs/pro_features.html`](docs/pro_features.html).
+- **Deutsch:** Pro **0.8.25** hat den Tab **Schutz** — restic mit Prüfsumme, USV, Update-Vergleich, SMART-Verlauf, VMs, Snapshot-Speicher.
+
+- **Moving Files (UGOS) 0.2.0.0058:** The service listens on 127.0.0.1:29140 only. Direct LAN calls to the API are refused by the socket. The desktop window still uses the UGOS proxy after login.
+- **Deutsch:** Moving Files **0.2.0.0058** nimmt Verbindungen nur auf 127.0.0.1:29140 an. Direkte LAN-Zugriffe auf die API fallen am Socket weg. Das Fenster öffnet weiter der UGOS-Proxy nach der Anmeldung.
+- **UGOS access fix (2026-11-23):** Stats Hub **0.2.58**, Lock & Key **0.1.35**, and Backup Verifier **0.3.27** open after install on a NAS with only Volume 1 and no USB stick. Wake & Sync **0.1.51** still opens if the first log write cannot create the data directory.
 - **Transfer Hub / Wake & Sync (UGOS):** Install/config offers up to **three** folder grants (required + optional 2/3, any volume). Folder picker includes **Home** (`/home/…/Photos`) without an SMB share; only `@…` system folders stay hidden. Transfer Hub **0.6.40** keeps every local route inside the selected volume when a profile is saved and again before `rsync` (symlink escapes rejected). Transfer Hub **0.6.41** writes the log in the same language as the interface, including scheduled runs; lines from rsync and rclone stay English. Wake & Sync **0.1.50**. Security Hub **0.1.22** shows New and Confirm on first launch and renders login names as text. Bug reports: Technical Support on the app page, or `runlevel1977@posteo.de`.
-- **Deutsch:** Transfer Hub **0.6.40** hält jede lokale Route beim Speichern und vor `rsync` im gewählten Volume (auch nach Symlinks). Transfer Hub **0.6.41** schreibt das Protokoll in der Sprache der Oberfläche, auch bei geplanten Läufen; Zeilen von rsync und rclone bleiben englisch. Wake & Sync **0.1.50** — bis zu drei Ordner bei Installation/Config; Login-Setup mit Neu + Bestätigen. Security Hub **0.1.22** zeigt beim ersten Passwort Neu und Bestätigen, Anmeldenamen als Text. Details in [`CHANGELOG.md`](CHANGELOG.md).
+- **Deutsch:** Stats Hub **0.2.58**, Lock & Key **0.1.35** und Backup Verifier **0.3.27** öffnen auch mit nur Volume 1 und ohne USB. Wake & Sync **0.1.51** öffnet auch dann, wenn der erste Protokolleintrag das Datenverzeichnis nicht schreiben kann. Transfer Hub **0.6.40** hält jede lokale Route beim Speichern und vor `rsync` im gewählten Volume (auch nach Symlinks). Transfer Hub **0.6.41** schreibt das Protokoll in der Sprache der Oberfläche, auch bei geplanten Läufen; Zeilen von rsync und rclone bleiben englisch. Wake & Sync **0.1.50** — bis zu drei Ordner bei Installation/Config; Login-Setup mit Neu + Bestätigen. Security Hub **0.1.22** zeigt beim ersten Passwort Neu und Bestätigen, Anmeldenamen als Text. Details in [`CHANGELOG.md`](CHANGELOG.md).
+
+### What's new in v23.8.86
+
+- **File types when copying a folder:** type extensions such as `fits, fit`. An empty field still copies every file. Skipped files stay in place and are not deleted. Move does not ask. This applies to folder upload, PC → NAS, NAS → PC, Copy to… on the NAS, and folder transfers on NAS↔NAS.
+- **Deutsch:** Beim Kopieren eines Ordners Endungen eintippen, zum Beispiel `fits, fit`. Leer lässt alle Dateien. Ausgelassene Dateien werden nicht gelöscht. Verschieben fragt nicht.
 
 ### What's new in v23.8.85
 
@@ -339,7 +354,8 @@ Opens a **drawer** for **Cron scheduling**.
 - **Two panes:** NAS and **“This PC”** (or similar). Navigate folders, use **search** where available, and open the **context menu** for upload, delete, permissions helpers, **copy/move on the NAS**, and **load into script editor** for quick editing.
 - **UGREEN** panel: quick context for the active NAS (branding/labels as in the app).
 - **Transfers** may show progress, unpack steps, and ETA on large jobs.
-- **Copy/move on the NAS:** select items in the left tree, right-click **Copy to…** or **Move to…**, then pick the destination folder from the list (full path). Needs **full access**.
+- **Copy/move on the NAS:** select items in the left tree, right-click **Copy to…** or **Move to…**, then pick the destination folder from the list (full path). Needs **full access**. Copying a folder asks for extensions (`fits, fit`); empty means every file. Move does not ask.
+- **Folder transfers** (upload folder, PC → NAS, NAS → PC) ask for the same extensions when a folder is included.
 
 **Typical flow:** pick a folder on the NAS, upload from PC (or the reverse), or open a file’s path to reuse in a script or Docker path field.
 
@@ -348,7 +364,7 @@ Opens a **drawer** for **Cron scheduling**.
 **Purpose:** Use the **Ugreen** side over **SSH** (this app) and a **second** NAS (or file server) over **SMB** in one view — copy between sides.
 
 - **Settings** must define at least one **second NAS** profile: host/label, **SMB** user/password (Windows maps the share). You can keep **multiple peer profiles** and select the **active** one in Settings.
-- **Connect / browse** the peer, then use the same patterns as the Explorer: copy paths, start transfers, and **disconnect** when you leave the tab (the app tries to unmount **Windows** drive mappings when you switch away from this tab).
+- **Connect / browse** the peer, then use the same patterns as the Explorer: copy paths, start transfers, and **disconnect** when you leave the tab (the app tries to unmount **Windows** drive mappings when you switch away from this tab). A folder transfer asks for extensions (`fits, fit`); an empty field copies every file.
 
 **Tip:** Fix SMB credentials, DNS, and “guest vs user” on the other device before expecting stable transfers.
 
@@ -629,7 +645,8 @@ Kombinieren mit **Benachrichtigungen** in **Settings**, damit Nacht-Jobs per **T
 
 - Zwei **Bereiche** (NAS / Dieser PC), **Suche** wo verfügbar, **Kontextmenü** (u. a. in Editor laden, Löschen, Rechte, Upload, **Kopieren/Verschieben auf der NAS**). **UGREEN**-Panel: Kontext für den aktuellen Speicher.  
 - Große Kopiervorgänge zeigen ggf. **Fortschritt / ETA** an (je nach Ablage).
-- **Auf der NAS kopieren/verschieben:** links Einträge markieren, Rechtsklick **Kopieren nach…** oder **Verschieben nach…**, Zielordner in der Liste wählen (voller Pfad). Braucht **volle Rechte**.
+- **Auf der NAS kopieren/verschieben:** links Einträge markieren, Rechtsklick **Kopieren nach…** oder **Verschieben nach…**, Zielordner in der Liste wählen (voller Pfad). Braucht **volle Rechte**. Beim Kopieren eines Ordners Endungen eintippen (`fits, fit`); leer heißt alle Dateien. Verschieben fragt nicht.
+- **Ordner-Transfer** (Upload Ordner, PC → NAS, NAS → PC) stellt dieselbe Endungsfrage, sobald ein Ordner dabei ist.
 
 **Typisch:** Zielordner wählen, Datei ziehen oder per Dialog **hochladen** / **herunterladen**.
 
@@ -638,7 +655,7 @@ Kombinieren mit **Benachrichtigungen** in **Settings**, damit Nacht-Jobs per **T
 **Ziel:** Am **Ugreen** per **SSH** (diese App) arbeiten und **parallel** ein zweites System per **SMB** (Windows-Freigabe) ansprechen, um Daten hin- und herzuschieben.
 
 - In **Settings** mindestens ein **Zweit-NAS-Profil** hinterlegen (Host, Benutzer, Passwort, **Anzeigename**). **Mehrere Profile** wechseln, ein Profil **aktiv** wählen.  
-- Vom Tab aus **Peer verbinden / durchsuchen**; beim **Tab-Wechsel** versucht die App, **Windows-Laufwerksmappings** ordentlich zu trennen.
+- Vom Tab aus **Peer verbinden / durchsuchen**; beim **Tab-Wechsel** versucht die App, **Windows-Laufwerksmappings** ordentlich zu trennen. Ein Ordner-Transfer fragt nach Endungen (`fits, fit`); ein leeres Feld kopiert alle Dateien.
 
 **Tipp:** SMB-Zugang, **DNS-Name** vs. **IP** und Rechte am zweiten System zuerst prüfen.
 

@@ -1,5 +1,77 @@
 # Changelog — Ugreen NAS Admin
 
+## 23.8.86 — 2026-11-30
+
+### Deutsch
+
+- Explorer und NAS↔NAS: Beim Übertragen eines Ordners kann man Endungen eintippen, zum Beispiel `fits, fit`. Leer lässt alle Dateien. Groß- und Kleinschreibung ist egal. Andere Dateien bleiben liegen und werden nicht gelöscht. Verschieben bleibt ohne Filter. Einzeln markierte Dateien gehen immer mit.
+
+### English
+
+- Explorer and NAS↔NAS: When a folder is transferred you can type extensions, for example `fits, fit`. Empty keeps every file. Case does not matter. Other files stay in place and are not deleted. Move has no filter. Files selected one by one are always included.
+
+## Ugreen NAS Admin Pro 0.8.28 — 2026-11-30
+
+### Deutsch
+
+- Das eingebaute Handbuch erklärt jede Funktion: was der Knopf macht, was du vorher einträgst, was du drückst und was danach erscheint. Links im Fenster wechselst du das Kapitel.
+
+### English
+
+- The built-in manual explains every function: what the button does, what you fill in first, what you press and what appears next. The list on the left changes the chapter.
+
+## Ugreen NAS Admin Pro 0.8.27 — 2026-11-30
+
+### Deutsch
+
+- Oben rechts gibt es **Handbuch**. Der Text liegt fest in der Pro-App, auf Deutsch und Englisch, und erklärt die gerade offene Seite. Die kostenlose App behält ihr eigenes Handbuch.
+
+### English
+
+- **Manual** at the top right. The text is built into the Pro app, in German and English, and explains the page that is open. The free app keeps its own handbook.
+
+## Ugreen NAS Admin Pro 0.8.26 — 2026-11-30
+
+### Deutsch
+
+- restic startet auf UGOS auch dann, wenn die Umgebung `GODEBUG=tlskyber=0` setzt. Die Prüfung findet das Programm zusätzlich unter `/home/…/ugreen-pro/bin`.
+
+### English
+
+- restic starts on UGOS when the environment sets `GODEBUG=tlskyber=0`. The check also finds the program under `/home/…/ugreen-pro/bin`.
+
+## Ugreen NAS Admin Pro 0.8.25 — 2026-11-30
+
+### Deutsch
+
+- Neuer Tab **Schutz**: versionierte restic-Sicherung (geprüfte Version 0.20.0, Wiederherstellen nur in einen neuen Ordner), USV-Anzeige mit Port 3493, Zustandsvergleich vor einem UGOS-Update, SMART-Verlauf mit Aufwach-Zähler, VM-Liste mit Start, Herunterfahren und Snapshot, Messung des Snapshot-Speichers mit Hinweis bei starkem Zuwachs.
+
+### English
+
+- New **Care** tab: versioned restic backup (pinned 0.20.0, restore only into a new folder), UPS reading with port 3493, a before/after state for a UGOS update, SMART history with spin-up counts, VM list with start, shutdown and snapshot, and snapshot-space measurement that reports a large growth.
+
+## UGOS-Apps — 2026-11-23
+
+### Deutsch
+
+- **Stats Hub 0.2.58, Lock & Key 0.1.35, Backup Verifier 0.3.27:** Die Oberfläche startet auch ohne Volume 2 und ohne USB-Stick. Diese Pfade und bei Stats Hub `/dev` werden nicht mehr fest eingehängt. Vorhandene Volumes und USB-Sticks liest die App weiter vom NAS. Ein nicht beschreibbares Datenverzeichnis bricht den Start nicht mehr ab.
+- **Wake & Sync 0.1.51:** Die Oberfläche startet auch dann, wenn der erste Protokolleintrag das Datenverzeichnis nicht schreiben kann.
+
+### English
+
+- **Stats Hub 0.2.58, Lock & Key 0.1.35, Backup Verifier 0.3.27:** The window starts without Volume 2 and without a USB stick. Those paths, and `/dev` for Stats Hub, are no longer hard-mounted. Volumes and USB sticks that exist are still read from the NAS. A data directory that is not writable no longer stops startup.
+- **Wake & Sync 0.1.51:** The window starts even when the first log line cannot write the data directory.
+
+## UGOS-Apps — 2026-11-19
+
+### Deutsch
+
+- **Moving Files 0.2.0.0058:** Der Dienst nimmt Verbindungen nur noch auf 127.0.0.1:29140 an. Ein Rechner im LAN kann `/api/browse` und `/api/state` nicht mehr direkt aufrufen. Die Oberfläche läuft weiter über den UGOS-Proxy nach der Anmeldung. `accessCtrl.isAuthRequired` bleibt `true`.
+
+### English
+
+- **Moving Files 0.2.0.0058:** The service accepts connections only on 127.0.0.1:29140. A LAN client can no longer call `/api/browse` or `/api/state` directly. The window still opens through the UGOS proxy after login. `accessCtrl.isAuthRequired` stays `true`.
+
 ## 23.8.85 — 2026-11-17
 
 ### Deutsch

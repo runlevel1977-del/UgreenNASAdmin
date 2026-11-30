@@ -78,6 +78,7 @@
     <a href="#overview">Overview</a>
     <a href="#watcher">Watcher</a>
     <a href="#technician">Technician</a>
+    <a href="#care">Care</a>
     <a href="#settings">Settings</a>
     <a href="#testers">Testers</a>
   </nav>
@@ -212,6 +213,23 @@
     <p>The two repair actions, each with sudo and only after a real finding: restart Docker (docker.service and docker_serv), or restart UGOS web services (nginx and the central UGOS services, unmask/enable/restart, no port kill).</p>
     <h3>Wake-on-LAN</h3>
     <p>Read the NAS MAC over SSH, then send a magic packet. Optionally wait until SSH (the port from Settings) answers. WoL has to be enabled in the BIOS or UGOS and on the switch.</p>
+  </section>
+
+  <section id="care">
+    <h2>Care</h2>
+    <p>Six tools in one sidebar tab. Steps that change the NAS ask first. Pro does not delete UGOS snapshots, does not force a VM off, and does not change UPS settings.</p>
+    <h3>Versioned backup</h3>
+    <p>Installs restic 0.20.0 onto a data volume and keeps the file only after <code>sha256sum --strict</code> matches on the NAS. Backups are incremental and encrypted. Restore goes into a new folder. Thinning old snapshots affects the restic archive only.</p>
+    <h3>UPS</h3>
+    <p>Reads the UGOS UPS payload and checks whether port 3493 is listening on this NAS. UGOS can be a NUT master, not a slave.</p>
+    <h3>Update state</h3>
+    <p>Saves listening ports, Docker networks, running containers, NUT, and the mode of <code>smb.conf</code>, <code>exports</code> and <code>sshd_config</code>. A later compare shows what a firmware update changed.</p>
+    <h3>SMART history</h3>
+    <p>Reads <code>smartctl</code> and keeps the samples on this PC. The next read shows start/stop and load-cycle deltas. A warning appears on FAIL or when an error counter is in use.</p>
+    <h3>Virtual machines</h3>
+    <p>Lists guests from the UGOS API, then starts, shuts down, or snapshots the selected one. Delete, forced power-off and snapshot revert are not offered.</p>
+    <h3>Snapshot space</h3>
+    <p>Measures <code>/volumeN/@snapshot</code>. A compare reports a large growth or a drop in snapshot count and tells you to pause the schedule in the UGOS Snapshot app. The UGOS lock flag does not stop an API delete, so Pro does not pretend to lock anything.</p>
   </section>
 
   <section id="settings">

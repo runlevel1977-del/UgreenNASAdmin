@@ -723,17 +723,34 @@ class MixinTransfer:
         local_dir = filedialog.askdirectory(title=self.t("msg.upload_pick_folder"))
         if not local_dir:
             return
+        extensions = self._ask_transfer_extensions()
+        if extensions is None:
+            return
+
+        from ugreen_app.transfer_filter import name_matches
 
         base_name = os.path.basename(os.path.normpath(local_dir))
         items = []
+        match = 0
+        skip = 0
         for root_dir, _, files in os.walk(local_dir):
             for fn in files:
+                if extensions and not name_matches(fn, extensions):
+                    skip += 1
+                    continue
+                if extensions:
+                    match += 1
                 lp = os.path.join(root_dir, fn)
                 rel = os.path.relpath(lp, local_dir).replace("\\", "/")
                 items.append((lp, f"{base_name}/{rel}"))
 
         if not items:
-            messagebox.showinfo(self.t("msg.upload_title"), self.t("msg.upload_empty"))
+            if extensions:
+                self._stop_extension_filter(extensions, match, skip)
+            else:
+                messagebox.showinfo(self.t("msg.upload_title"), self.t("msg.upload_empty"))
+            return
+        if extensions and not self._confirm_extension_filter(extensions, match, skip):
             return
 
         self._start_upload_queue(remote_dir, items, title_suffix=self.t("msg.upload_suffix_folder"))

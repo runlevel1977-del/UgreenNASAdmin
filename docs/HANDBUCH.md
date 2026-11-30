@@ -176,7 +176,7 @@ Links befindet sich die feste Navigation mit allen Haupttabs.
 ### 4.2 Tool-Buttons unten in der Sidebar
 
 - **`Get Pro`**  
-  Öffnet die **Pro-Anleitung im Hauptbereich** für **Ugreen NAS Admin Pro** (separate App). **Nur Supporter** (nach Spende über **PayPal** oder **GitHub Sponsors**) oder **ausgewählte Tester**. **Ablauf (5 Schritte):** (1) **Spende** über PayPal oder GitHub Sponsors, (2) **Pro per E-Mail** an die angegebene Adresse, (3) **Pro installieren** und Felder im Tab Freischaltung ausfüllen, (4) **Freischaltungsanfrage** mit Text aus der Pro-App an **`ugna@posteo.de`**, (5) **`pro_entitlement.json`** erhalten und **Lizenz importieren**. Das Fenster ohne gültige Lizenz (Hinweis, Fingerprint-Text und die Buttons E-Mail/Telegram) ist immer Englisch, unabhängig von der Installer-Sprache. In Pro zeigt **Probleme & Fehler** nur echte Auffälligkeiten (kein UGOS-/Docker-Rauschen, SMART nur bei FAIL/kritischen Zählern, Skript-Logs nur aktuell). Im Tab **Speicher**: **„Backup jetzt“** / **„Wiederherstellen“** sichern und spielen **Nutzerdaten** (ohne `@…`-Systemordner) vor/nach Plattentausch zurück; Apps in UGOS ggf. neu installieren. Der Button **Was Pro kann** öffnet im Browser eine englische Seite mit dem kompletten Funktionsumfang (Probleme, Logs, Live-Tail, Konsole, Dumps, Speicher, Übersicht, Wächter, Techniker, Einstellungen; Labor und App-Entwicklung nur für Tester).
+  Öffnet die **Pro-Anleitung im Hauptbereich** für **Ugreen NAS Admin Pro** (separate App). **Nur Supporter** (nach Spende über **PayPal** oder **GitHub Sponsors**) oder **ausgewählte Tester**. **Ablauf (5 Schritte):** (1) **Spende** über PayPal oder GitHub Sponsors, (2) **Pro per E-Mail** an die angegebene Adresse, (3) **Pro installieren** und Felder im Tab Freischaltung ausfüllen, (4) **Freischaltungsanfrage** mit Text aus der Pro-App an **`ugna@posteo.de`**, (5) **`pro_entitlement.json`** erhalten und **Lizenz importieren**. Ab Pro 0.8.28 erklärt das Handbuch jeden Knopf: was er macht, was du vorher einträgst, was du drückst und was danach im Fenster steht. Ab Pro 0.8.27 liegt die Bedienanleitung fest in der Pro-App: oben rechts **Handbuch**, passend zur gerade offenen Seite, auf Deutsch und Englisch. Das ist nicht dieses Handbuch der kostenlosen App. Das Fenster ohne gültige Lizenz (Hinweis, Fingerprint-Text und die Buttons E-Mail/Telegram) ist immer Englisch, unabhängig von der Installer-Sprache. In Pro zeigt **Probleme & Fehler** nur echte Auffälligkeiten (kein UGOS-/Docker-Rauschen, SMART nur bei FAIL/kritischen Zählern, Skript-Logs nur aktuell). Im Tab **Speicher**: **„Backup jetzt“** / **„Wiederherstellen“** sichern und spielen **Nutzerdaten** (ohne `@…`-Systemordner) vor/nach Plattentausch zurück; Apps in UGOS ggf. neu installieren. Der Button **Was Pro kann** öffnet im Browser eine englische Seite mit dem kompletten Funktionsumfang (Probleme, Logs, Live-Tail, Konsole, Dumps, Speicher, Übersicht, Wächter, Techniker, Schutz, Einstellungen; Labor und App-Entwicklung nur für Tester). Ab Pro **0.8.25** liegt links der Tab **Schutz**: restic-Sicherung mit Prüfsumme und Wiederherstellen nur in einen neuen Ordner, USV-Anzeige (Port 3493, keine Änderung der USV-Einstellungen), Zustand vor einem UGOS-Update und Vergleich danach, SMART-Verlauf mit Aufwach-Zähler, VM-Liste mit Start, Herunterfahren und Snapshot (ohne Löschen und ohne erzwungenes Ausschalten), Messung des Snapshot-Speichers mit Hinweis bei starkem Zuwachs. Pro löscht dabei keine UGOS-Snapshots.
 
 - `Alles aktualisieren`  
   Startet einen **Gesamt-Refresh** mehrerer Bereiche (Skriptliste, NAS-Scan, Docker-Liste, Health-Übersicht, Speicher-Tab usw.) über **SSH**. Technisch läuft das seit Version **23.8.1** in der Regel als **ein gebündelter sudo-Befehl** mit festen Markern in der Antwort (weniger Roundtrips, schneller als viele Einzelaufrufe). Schlägt das Bundling fehl, nutzt die App automatisch die **frühere Folge einzelner Befehle** (Fallback). Im selben Zyklus werden u. a. **`/etc/os-release`** (für die **UGOS/OS-Zeile** im Header) und die Liste der auf dem NAS aktiven **`*_serv.service`-Units** (für die **Service-Combobox** im Tab **NAS-Verwaltung**) eingelesen.
@@ -1185,6 +1185,8 @@ Transfer zwischen rechter und linker Seite.
 
 Vor Transfer immer beide Pfade visuell prüfen.
 
+**Nur bestimmte Dateitypen:** Sobald ein Ordner dabei ist, fragt die App nach Endungen. `fits, fit` überträgt nur diese Dateien, auch als `FITS` oder `FIT`. Leer lassen und **OK** nimmt alle Dateien. **Abbrechen** stoppt den Vorgang. Es zählt die Endung hinter dem letzten Punkt, also `bild.fits` und nicht `bild.fits.jpg`. Danach steht in der Rückfrage, wie viele Dateien passen und wie viele ausgelassen werden. Ausgelassene Dateien bleiben liegen und werden am Ziel nicht gelöscht. Einzeln markierte Dateien gehen trotzdem mit. Dasselbe Feld gilt für **Upload Ordner**, **PC → NAS**, **NAS → PC** und für Ordner im Tab **NAS↔NAS**.
+
 ### 45.7 Suche
 
 Sucht im aktuellen NAS-Kontext.
@@ -1193,7 +1195,7 @@ Sucht im aktuellen NAS-Kontext.
 
 Die Kontextmenüs sind gleichwertige Aktionsauslöser zu Toolbar-Buttons, nicht nur Anzeigen.
 
-**NAS → NAS (Rechtsklick):** Dateien/Ordner im linken Baum markieren → Rechtsklick → **Kopieren nach…** oder **Verschieben nach…** → Zielordner **in der Liste wählen** (voller Pfad, z. B. `/volume2/Papa Sicherung/APPS`, nicht `/volume2/APPS`). Wenn ein Kurzpfad eindeutig einem Ordner im Baum entspricht, bietet die App ihn an. Systemordner (`@…`, Papierkorb) und Volume-Wurzeln als Quelle sind gesperrt. Existiert der Name im Ziel schon, bricht der Vorgang ab. Braucht **volle Rechte**.
+**NAS → NAS (Rechtsklick):** Dateien/Ordner im linken Baum markieren → Rechtsklick → **Kopieren nach…** oder **Verschieben nach…** → Zielordner **in der Liste wählen** (voller Pfad, z. B. `/volume2/Papa Sicherung/APPS`, nicht `/volume2/APPS`). Wenn ein Kurzpfad eindeutig einem Ordner im Baum entspricht, bietet die App ihn an. Systemordner (`@…`, Papierkorb) und Volume-Wurzeln als Quelle sind gesperrt. Existiert der Name im Ziel schon, bricht der Vorgang ab. Braucht **volle Rechte**. Beim **Kopieren** eines Ordners kannst du danach Endungen eintippen, zum Beispiel `fits, fit`. Die App zählt vorher die passenden Dateien. Andere Dateien bleiben am Quellort und werden am Ziel nicht angefasst. **Verschieben** hat diesen Filter nicht, damit kein Ordner nur zur Hälfte weg ist.
 
 ---
 
@@ -1234,6 +1236,8 @@ Die Kontextmenüs sind gleichwertige Aktionsauslöser zu Toolbar-Buttons, nicht 
 3. Zielpfade links/rechts auswählen.
 4. Transfer per Kontextmenü auslösen.
 5. Ergebnis/Fehler prüfen.
+
+Ist ein Ordner in der Auswahl, kommt dieselbe Endungsfrage wie im Explorer (`fits, fit`, leer = alle Dateien). Andere Dateien bleiben liegen.
 
 ### 46.3 typische Fehler
 
@@ -1283,7 +1287,11 @@ Fehlerfall:
 
 **UGOS Install/Config (Transfer Hub 0.6.39+ / Wake & Sync 0.1.50+):** Bis zu **drei** Ordner wählen — Pflichtfeld UGOS-Ordner plus optional Weiterer UGOS-Ordner 2 und 3 (andere Volumes möglich). Ungenutzte Extra-Felder leer lassen; danach App neu starten. Erstes App-Passwort: immer Neu + Bestätigen (Security Hub ab **0.1.22** ebenfalls).
 
+**UGOS öffnet ohne Volume 2 und ohne USB (23.11.2026):** Stats Hub **0.2.58**, Lock & Key **0.1.35** und Backup Verifier **0.3.27** starten die Oberfläche auch auf einem NAS, das nur Volume 1 hat und keinen USB-Stick. Volume 2 und USB werden nicht mehr fest eingehängt. Ist Volume 2 oder ein Stick vorhanden, erscheinen sie weiter in der App. Wake & Sync **0.1.51** öffnet die Oberfläche auch dann, wenn das Datenverzeichnis beim ersten Schreiben noch nicht bereit ist.
+
 **Transfer Hub 0.6.41:** Das Protokoll verwendet die Sprache der Oberfläche. Die Auswahl gilt auch für Läufe aus dem Zeitplan. Meldungen, die rsync oder rclone selbst ausgeben, bleiben englisch.
+
+**Moving Files 0.2.0.0058:** Der Dienst nimmt Verbindungen nur auf **127.0.0.1:29140** an. Ein Aufruf aus dem LAN auf die API geht nicht mehr. Das Fenster öffnet weiter der UGOS-Proxy, nachdem ein Administrator angemeldet ist.
 
 **UGOS-Sicherheitsstand Oktober 2026:** Transfer Hub **0.6.40** prüft lokale Quell- und Zielpfade beim Speichern und noch einmal direkt vor jedem Lauf. Jede aufgeklappte Route, auch der Pfad im `rsync`-Aufruf, muss nach Symlink-Auflösung im gewählten Volume bleiben. `..` und Symlinks nach außerhalb werden abgelehnt. Ältere Pakete ab **0.6.36** hatten diese Prüfung nur unvollständig. Security Hub **0.1.21** zeigt Anmeldenamen im Login-Track als Text, nicht als HTML. Wake & Sync **0.1.46+** vergibt das erste App-Passwort erst nach Anmeldung mit dem UGOS-Administratorkonto, das die App installiert hat. Fehlermeldungen: in den App-Details **Technischer Support** oder `runlevel1977@posteo.de`.
 

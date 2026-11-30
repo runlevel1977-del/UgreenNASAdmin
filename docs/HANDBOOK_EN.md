@@ -176,7 +176,7 @@ On the left is the fixed navigation with all main tabs.
 ### 4.2 Tool buttons at the bottom of the sidebar
 
 - **`Get Pro`**  
-  Opens the **Pro guide in the main area** for **Ugreen NAS Admin Pro** (separate app). **Supporters only** (after a **PayPal** or **GitHub Sponsors** donation) or **selected testers**. **Flow (5 steps):** (1) **Donate** via PayPal or GitHub Sponsors, (2) receive **Pro by email** at the address you specified, (3) **install Pro** and fill in the Activation tab, (4) send **activation request** with text from the Pro app to **`ugna@posteo.de`**, (5) receive **`pro_entitlement.json`** and **import the license**. The window without a valid license (notice, fingerprint text, and the e-mail/Telegram buttons) is always English, regardless of the installer language. In Pro, **Problems & errors** reports real issues only (no UGOS/Docker noise, SMART only on FAIL/critical counters, recent script logs only). On the **Storage** tab: **Backup now** / **Restore** handle **user data** (no `@…` system folders) before/after a disk swap; reinstall apps in UGOS if needed. **What Pro can do** opens an English browser page with the full capability list (Problems, Logs, Live tail, Console, Dumps, Storage, Overview, Watcher, Technician, Settings; Lab and App development for testers only).
+  Opens the **Pro guide in the main area** for **Ugreen NAS Admin Pro** (separate app). **Supporters only** (after a **PayPal** or **GitHub Sponsors** donation) or **selected testers**. **Flow (5 steps):** (1) **Donate** via PayPal or GitHub Sponsors, (2) receive **Pro by email** at the address you specified, (3) **install Pro** and fill in the Activation tab, (4) send **activation request** with text from the Pro app to **`ugna@posteo.de`**, (5) receive **`pro_entitlement.json`** and **import the license**. From Pro 0.8.28 the manual explains every button: what it does, what you fill in first, what you press and what appears next. From Pro 0.8.27 the operating guide is built into the Pro app: **Manual** at the top right, matching the page that is open, in German and English. It is not this handbook of the free app. The window without a valid license (notice, fingerprint text, and the e-mail/Telegram buttons) is always English, regardless of the installer language. In Pro, **Problems & errors** reports real issues only (no UGOS/Docker noise, SMART only on FAIL/critical counters, recent script logs only). On the **Storage** tab: **Backup now** / **Restore** handle **user data** (no `@…` system folders) before/after a disk swap; reinstall apps in UGOS if needed. **What Pro can do** opens an English browser page with the full capability list (Problems, Logs, Live tail, Console, Dumps, Storage, Overview, Watcher, Technician, Care, Settings; Lab and App development for testers only). From Pro **0.8.25** the sidebar has a **Care** tab: restic backup with a checksum and restore only into a new folder, a UPS reading (port 3493, UPS settings stay unchanged), a state saved before a UGOS update and compared afterwards, SMART history with spin-up counts, a VM list with start, shutdown and snapshot (no delete and no forced power-off), and a snapshot-space measurement that reports a large growth. Pro does not delete UGOS snapshots while doing this.
 
 - `Update everything`
 Starts an overall refresh of several areas (scripts list, NAS scan, Docker list, health overview, storage tab, …) over **SSH**. Since **v23.8.1** this usually runs as **one batched sudo command** with markers in the response (fewer round trips). If batching fails, the app **falls back** to the older **sequence of single commands**. The same cycle also reads **`/etc/os-release`** (for the **UGOS/OS line** in the header) and the list of active **`*_serv.service`** units on the NAS (for the **service combobox** in **NAS management**).
@@ -1185,6 +1185,8 @@ Transfer between right and left side.
 
 Always check both paths visually before transferring.
 
+**Only certain file types:** When a folder is part of the transfer, the app asks for extensions. `fits, fit` transfers only those files, including `FITS` or `FIT`. Leave the field empty and press **OK** to take every file. **Cancel** stops the transfer. The part after the last dot counts, so `image.fits` matches and `image.fits.jpg` does not. The confirmation then shows how many files match and how many are skipped. Skipped files stay where they are and are not deleted at the destination. Files you selected one by one are still included. The same field is used for **Upload folder**, **PC → NAS**, **NAS → PC**, and for folders on the **NAS↔NAS** tab.
+
 ### 45.7 Search
 
 Searches in the current NAS context.
@@ -1193,7 +1195,7 @@ Searches in the current NAS context.
 
 The context menus are equivalent action triggers to toolbar buttons, not just ads.
 
-**NAS → NAS (right-click):** Select files/folders in the left tree → right-click → **Copy to…** or **Move to…** → **pick the destination from the list** (full path, e.g. `/volume2/Papa Sicherung/APPS`, not `/volume2/APPS`). If a short path uniquely matches a folder in the tree, the app offers it. System folders (`@…`, recycle bin) and volume roots as source are blocked. If the name already exists at the destination, the action stops. Requires **full access**.
+**NAS → NAS (right-click):** Select files/folders in the left tree → right-click → **Copy to…** or **Move to…** → **pick the destination from the list** (full path, e.g. `/volume2/Papa Sicherung/APPS`, not `/volume2/APPS`). If a short path uniquely matches a folder in the tree, the app offers it. System folders (`@…`, recycle bin) and volume roots as source are blocked. If the name already exists at the destination, the action stops. Requires **full access**. When **copying** a folder you can then type extensions, for example `fits, fit`. The app counts the matching files first. Other files stay at the source and are not touched at the destination. **Move** has no filter, so a folder is never left half-moved.
 
 ---
 
@@ -1234,6 +1236,8 @@ The context menus are equivalent action triggers to toolbar buttons, not just ad
 3. Select target paths left/right.
 4. Trigger transfer via context menu.
 5. Check result/error.
+
+If a folder is selected, the same extension question appears as in the Explorer (`fits, fit`, empty = every file). Other files stay where they are.
 
 ### 46.3 typical errors
 
@@ -1283,7 +1287,11 @@ Error case:
 
 **UGOS install/config (Transfer Hub 0.6.39+ / Wake & Sync 0.1.50+):** Choose up to **three** folders — required UGOS folder plus optional Extra UGOS folder 2 and 3 (other volumes allowed). Leave unused extras empty; restart the app after changes. First app password always asks for New + Confirm (Security Hub **0.1.22+** as well).
 
+**UGOS opens without Volume 2 and without USB (23 Nov 2026):** Stats Hub **0.2.58**, Lock & Key **0.1.35**, and Backup Verifier **0.3.27** open the window on a NAS that only has Volume 1 and no USB stick. Volume 2 and USB are no longer hard-mounted. When Volume 2 or a stick is present, the app still lists them. Wake & Sync **0.1.51** opens the window even if the data directory is not writable on the first log line.
+
 **Transfer Hub 0.6.41:** The log uses the language of the interface. That choice also applies to scheduled runs. Lines that rsync or rclone print themselves stay in English.
+
+**Moving Files 0.2.0.0058:** The service accepts connections only on **127.0.0.1:29140**. A LAN call to the API no longer connects. The window still opens through the UGOS proxy after an administrator signs in.
 
 **UGOS security update, October 2026:** Transfer Hub **0.6.40** checks local source and destination paths when a profile is saved and again immediately before every run. Each expanded route, including the path passed to `rsync`, must stay inside the selected volume after symlink resolution. `..` and symlinks that leave the volume are rejected. Packages from **0.6.36** only had part of this check. Security Hub **0.1.21** shows sign-in names in Login Track as text, not HTML. Wake & Sync **0.1.46+** sets the first app password only after the UGOS administrator who installed the app signs in. Bug reports: **Technical Support** on the app page, or `runlevel1977@posteo.de`.
 
