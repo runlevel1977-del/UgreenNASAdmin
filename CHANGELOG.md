@@ -5,10 +5,12 @@
 ### Deutsch
 
 - Explorer und NAS↔NAS: Beim Übertragen eines Ordners kann man Endungen eintippen, zum Beispiel `fits, fit`. Leer lässt alle Dateien. Groß- und Kleinschreibung ist egal. Andere Dateien bleiben liegen und werden nicht gelöscht. Verschieben bleibt ohne Filter. Einzeln markierte Dateien gehen immer mit.
+- CI: `deep-translator` bleibt aus dem Release-Lock. Es gehört nur zur Handbuch-Übersetzung und hat eine Advisory ohne behobene Fassung.
 
 ### English
 
 - Explorer and NAS↔NAS: When a folder is transferred you can type extensions, for example `fits, fit`. Empty keeps every file. Case does not matter. Other files stay in place and are not deleted. Move has no filter. Files selected one by one are always included.
+- CI: `deep-translator` stays out of the release lock. It is only for handbook translation and has an advisory with no fixed release.
 
 ## Ugreen NAS Admin Pro 0.8.28 — 2026-11-30
 
