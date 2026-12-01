@@ -1,5 +1,15 @@
 # Changelog — Ugreen NAS Admin
 
+## 23.8.87 — 2026-12-01
+
+### Deutsch
+
+- **Was Pro kann** beschreibt den Stabilitätstest: Nur CPU, Nur RAM oder beides, Werkzeuge auf dem Datenvolume, ein Balken pro CPU-Kern und ein Balken für die RAM-Belegung.
+
+### English
+
+- **What Pro can do** describes the stability test: CPU only, RAM only, or both, tools on the data volume, one bar per CPU core, and one bar for RAM use.
+
 ## 23.8.86 — 2026-11-30
 
 ### Deutsch

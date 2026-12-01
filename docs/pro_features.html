@@ -79,6 +79,7 @@
     <a href="#watcher">Watcher</a>
     <a href="#technician">Technician</a>
     <a href="#care">Care</a>
+    <a href="#stability">Stability test</a>
     <a href="#settings">Settings</a>
     <a href="#testers">Testers</a>
   </nav>
@@ -230,6 +231,20 @@
     <p>Lists guests from the UGOS API, then starts, shuts down, or snapshots the selected one. Delete, forced power-off and snapshot revert are not offered.</p>
     <h3>Snapshot space</h3>
     <p>Measures <code>/volumeN/@snapshot</code>. A compare reports a large growth or a drop in snapshot count and tells you to pause the schedule in the UGOS Snapshot app. The UGOS lock flag does not stop an API delete, so Pro does not pretend to lock anything.</p>
+  </section>
+
+  <section id="stability">
+    <h2>Stability test</h2>
+    <p>Load the CPU, check free RAM for errors, or do both, over SSH while UGOS stays up. The NAS gets hot and services get slow, so this belongs in a maintenance window.</p>
+    <ul>
+      <li><strong>CPU only</strong> runs stress-ng with one worker per core for the chosen minutes. RAM is not filled with test patterns.</li>
+      <li><strong>RAM only</strong> runs memtester. The size is a share of free memory after 1 GB is kept in reserve. The share starts at 70 percent and can be set from 30 to 90. The run does not start if less than 128 MB would remain.</li>
+      <li><strong>Complete</strong> runs both together.</li>
+      <li><strong>Install tools</strong> puts stress-ng and memtester on the first data volume. Packages are unpacked only. Installed UGOS packages are not upgraded.</li>
+      <li>Duration is 1 to 180 minutes. <strong>Stop</strong> ends the run early. One memtester pass often takes longer than the chosen minutes and then ends mid-pattern with STOPPING. The patterns before that stay in the log.</li>
+      <li>One bar per CPU core, stacked. Four cores give four bars, six cores six. Each bar fills with that core’s load over one second. A separate bar shows RAM in use against the total. The memtester size is not part of that bar.</li>
+      <li>Load, temperature and faults stay in the same window. A line with FAILURE, Hardware Error, EDAC or MCE turns red at once.</li>
+    </ul>
   </section>
 
   <section id="settings">

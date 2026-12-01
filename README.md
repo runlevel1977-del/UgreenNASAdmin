@@ -40,6 +40,11 @@ Desktop **control center** for an **Ugreen (and compatible) NAS** over **SSH**: 
 - **Transfer Hub / Wake & Sync (UGOS):** Install/config offers up to **three** folder grants (required + optional 2/3, any volume). Folder picker includes **Home** (`/home/…/Photos`) without an SMB share; only `@…` system folders stay hidden. Transfer Hub **0.6.40** keeps every local route inside the selected volume when a profile is saved and again before `rsync` (symlink escapes rejected). Transfer Hub **0.6.41** writes the log in the same language as the interface, including scheduled runs; lines from rsync and rclone stay English. Wake & Sync **0.1.50**. Security Hub **0.1.22** shows New and Confirm on first launch and renders login names as text. Bug reports: Technical Support on the app page, or `runlevel1977@posteo.de`.
 - **Deutsch:** Stats Hub **0.2.58**, Lock & Key **0.1.35** und Backup Verifier **0.3.27** öffnen auch mit nur Volume 1 und ohne USB. Wake & Sync **0.1.51** öffnet auch dann, wenn der erste Protokolleintrag das Datenverzeichnis nicht schreiben kann. Transfer Hub **0.6.40** hält jede lokale Route beim Speichern und vor `rsync` im gewählten Volume (auch nach Symlinks). Transfer Hub **0.6.41** schreibt das Protokoll in der Sprache der Oberfläche, auch bei geplanten Läufen; Zeilen von rsync und rclone bleiben englisch. Wake & Sync **0.1.50** — bis zu drei Ordner bei Installation/Config; Login-Setup mit Neu + Bestätigen. Security Hub **0.1.22** zeigt beim ersten Passwort Neu und Bestätigen, Anmeldenamen als Text. Details in [`CHANGELOG.md`](CHANGELOG.md).
 
+### What's new in v23.8.87
+
+- **What Pro can do** now includes the stability test: CPU load, a RAM error check, or both, plus one bar per CPU core and one bar for RAM use.
+- **Deutsch:** **Was Pro kann** nennt den Stabilitätstest, einen Balken pro CPU-Kern und den Balken für die RAM-Belegung.
+
 ### What's new in v23.8.86
 
 - **File types when copying a folder:** type extensions such as `fits, fit`. An empty field still copies every file. Skipped files stay in place and are not deleted. Move does not ask. This applies to folder upload, PC → NAS, NAS → PC, Copy to… on the NAS, and folder transfers on NAS↔NAS.
