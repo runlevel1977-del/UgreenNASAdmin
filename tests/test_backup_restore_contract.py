@@ -47,9 +47,14 @@ class BackupRestoreContractTests(unittest.TestCase):
                     return SimpleNamespace(returncode=0)
                 with patch.object(runner, '_preflight', side_effect=preflight_stub), \
                      patch.object(runner.subprocess, 'run', side_effect=create), contextlib.redirect_stdout(io.StringIO()) as output:
-                    self.assertFalse(runner._run_tar('test', ['/synthetic'], directory, []))
-                self.assertNotIn('__UG_BACKUP_FILE__', output.getvalue())
-                self.assertEqual({p.name:p.read_bytes() for p in destination.iterdir()}, {'old':b'original'})
+                    published = runner._run_tar('test', ['/synthetic'], directory, [])
+                if kind == tarfile.SYMTYPE:
+                    self.assertTrue(published)
+                    self.assertIn('__UG_BACKUP_FILE__', output.getvalue())
+                else:
+                    self.assertFalse(published)
+                    self.assertNotIn('__UG_BACKUP_FILE__', output.getvalue())
+                    self.assertEqual({p.name:p.read_bytes() for p in destination.iterdir()}, {'old':b'original'})
 
     def test_late_compression_corruption_is_detected(self):
         with tempfile.TemporaryDirectory() as directory:

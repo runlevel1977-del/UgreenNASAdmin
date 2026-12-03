@@ -1441,15 +1441,27 @@ class MixinExplorer:
 
             if is_yaml:
                 self.log("📄 Modus: Docker-Compose (YAML)")
-                temp_yaml = "/volume1/docker/temp_deploy.yaml"
+                temp_yaml = f"/volume1/docker/.ugreen_deploy_{uuid.uuid4().hex[:10]}.yaml"
                 self.run_ssh_cmd("mkdir -p /volume1/docker", True)
 
                 b64_content = base64.b64encode(content.encode()).decode()
-                self.run_ssh_cmd(f"echo '{b64_content}' | base64 -d > {temp_yaml}", True)
+                written = self.run_ssh_cmd_ex(
+                    f"echo '{b64_content}' | base64 -d > {shlex.quote(temp_yaml)}",
+                    True,
+                )
+                if not getattr(written, "ok", False):
+                    messagebox.showerror(self.t("msg.docker_status"), (written.output or "").strip() or self.t("ssh.error"))
+                    return
 
                 volume_matches = _ddw.list_bind_host_paths(content)
 
-                final_cmd = f"docker compose -f {temp_yaml} up -d || docker-compose -f {temp_yaml} up -d"
+                import hashlib
+                proj = "ugreen_" + hashlib.sha256(content.encode("utf-8", errors="replace")).hexdigest()[:12]
+                qyaml = shlex.quote(temp_yaml)
+                final_cmd = (
+                    f"docker compose -p {proj} -f {qyaml} up -d || "
+                    f"docker-compose -p {proj} -f {qyaml} up -d"
+                )
             else:
                 self.log("🚀 Modus: Docker CLI (Run)")
                 volume_matches = _ddw.list_bind_host_paths(content)
@@ -1466,10 +1478,13 @@ class MixinExplorer:
                         self.log(f"✅ {host_path}")
 
             self.log("⏳ Sende Befehl an NAS...")
-            res = self.run_ssh_cmd(final_cmd, True)
-
-            if res:
-                self.log(f"📝 Rückmeldung: {res[:200]}...")
+            res = self.run_ssh_cmd_ex(final_cmd, True, long_running=True, command_timeout=3600)
+            text = (res.output or "") if res is not None else ""
+            if text:
+                self.log(f"📝 Rückmeldung: {text[:200]}...")
+            if not getattr(res, "ok", False):
+                messagebox.showerror(self.t("msg.docker_status"), text.strip()[:1500] or self.t("ssh.error"))
+                return
 
             messagebox.showinfo(self.t("msg.docker_status"), self.t("msg.docker_status_done"))
             _close_vars_win()
@@ -2168,16 +2183,26 @@ class MixinExplorer:
             preview = "\n".join(paths[:8])
             if len(paths) > 8:
                 preview += f"\n... +{len(paths)-8} weitere"
+            blocked = [p for p in paths if not nas_utils.remote_user_tree_allowed(p)]
+            if blocked:
+                messagebox.showerror(self.t("msg.delete"), "Dieser Pfad wird nicht gelöscht:\n" + "\n".join(blocked[:8]))
+                return
             if messagebox.askyesno(self.t("msg.delete"), self.t("msg.delete_confirm_multi", n=len(paths), preview=preview)):
-                for idx, p in enumerate(paths, start=1):
-                    self.run_ssh_cmd(f"rm -rf {shlex.quote(p)}", True)
+                failed = []
+                for idx, (item_id, p) in enumerate(zip(sel, paths), start=1):
+                    res = self.run_ssh_cmd_ex(f"rm -rf {shlex.quote(p)}", True)
+                    if not getattr(res, "ok", False):
+                        failed.append(p)
+                        continue
                     self.set_status(self.t("msg.delete_progress", idx=idx, total=len(paths), path=p))
-                for i in sel:
                     try:
-                        self.tree.delete(i)
+                        self.tree.delete(item_id)
                     except Exception:
                         pass
-                self.set_status(self.t("msg.delete_done_nas", n=len(paths)))
+                if failed:
+                    messagebox.showerror(self.t("msg.delete"), "Nicht gelöscht:\n" + "\n".join(failed[:8]))
+                else:
+                    self.set_status(self.t("msg.delete_done_nas", n=len(paths)))
 
     def _local_next_iid(self):
         self._local_iid_seq += 1
@@ -2523,20 +2548,32 @@ class MixinExplorer:
                         pairs.append((line, rel.replace("/", os.sep)))
         return pairs, folder_match, folder_skip
 
-    def _ensure_unique_dst_in_local(self, local_root, rel):
+    def _ensure_unique_dst_in_local(self, local_root, rel, reserved=None):
+        parts = []
+        for part in str(rel or "").replace("\\", "/").split("/"):
+            part = re.sub(r'[:<>"|?*]', "_", part).strip()
+            parts.append(part or "_")
+        rel = "/".join(parts)
         rel_os = rel.replace("/", os.sep)
         cand = os.path.normpath(os.path.join(local_root, rel_os))
         parent = os.path.dirname(cand)
         if parent:
             os.makedirs(parent, exist_ok=True)
-        if not os.path.exists(cand):
+        taken = reserved if isinstance(reserved, set) else set()
+
+        def occupied(path: str) -> bool:
+            return os.path.exists(path) or path.casefold() in taken
+
+        if not occupied(cand):
+            taken.add(cand.casefold())
             return cand
         d, b = os.path.split(cand)
         stem, ext = os.path.splitext(b)
         n = 1
         while True:
             alt = os.path.join(d, f"{stem}_{n}{ext}")
-            if not os.path.exists(alt):
+            if not occupied(alt):
+                taken.add(alt.casefold())
                 return alt
             n += 1
 
@@ -2590,7 +2627,8 @@ class MixinExplorer:
             return
         local_root = self.explorer_local_cwd
         full_pairs = []
+        reserved: set[str] = set()
         for remote, rel in pairs:
-            dst = self._ensure_unique_dst_in_local(local_root, rel)
+            dst = self._ensure_unique_dst_in_local(local_root, rel, reserved)
             full_pairs.append((remote, dst))
         self._start_download_queue(full_pairs)

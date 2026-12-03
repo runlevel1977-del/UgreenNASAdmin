@@ -53,6 +53,16 @@ class MixinEditorCron:
             lines.append(line)
         return "\n".join(lines)
 
+    def _read_stable_cron_text(self):
+        read = self.run_ssh_cmd_ex(f"cat {shlex.quote(self.stable_cron_path)}", True)
+        out = read.output or ""
+        if getattr(read, "ok", False):
+            return self._sanitize_stable_cron_text(out)
+        if "no such file" in out.lower():
+            return ""
+        self.log(f"Cron nicht geschrieben: {self.stable_cron_path} konnte nicht gelesen werden.")
+        return None
+
     def load_selected_script(self, event):
         sel = self.script_listbox.curselection()
         if sel:
@@ -70,9 +80,13 @@ class MixinEditorCron:
             self.entry_filename.delete(0, tk.END)
             self.entry_filename.insert(0, fn)
             
-            res = self.run_ssh_cmd(f"cat -- {shlex.quote(path)}")
+            res = self.run_ssh_cmd_ex(f"cat -- {shlex.quote(path)}")
+            if not getattr(res, "ok", False):
+                messagebox.showerror(self.t("msg.save_error"), (res.output or "").strip() or self.t("ssh.error"))
+                return
+            self._editor_remote_path = path
             self.text_editor.delete("1.0", tk.END)
-            self.text_editor.insert("1.0", res)
+            self.text_editor.insert("1.0", res.output or "")
             self.sync_scheduler(fn)
 
     def sync_scheduler(self, script_name):
@@ -108,13 +122,16 @@ class MixinEditorCron:
         if self._explorer_type("folder") in self.tree.item(item_id, "values") or self._explorer_type("drive") in self.tree.item(item_id, "values"):
             return
             
-        res = self.run_ssh_cmd(f"cat {shlex.quote(path)}", True)
+        res = self.run_ssh_cmd_ex(f"cat {shlex.quote(path)}", True)
+        if not getattr(res, "ok", False):
+            messagebox.showerror(self.t("msg.save_error"), (res.output or "").strip() or self.t("ssh.error"))
+            return
         self.notebook.select(1)
         self.entry_filename.delete(0, tk.END)
         self.entry_filename.insert(0, os.path.basename(path))
-        
+        self._editor_remote_path = path
         self.text_editor.delete("1.0", tk.END)
-        self.text_editor.insert("1.0", res)
+        self.text_editor.insert("1.0", res.output or "")
         self.sync_scheduler(os.path.basename(path))
 
     def explorer_fix_perms_manual(self):
@@ -123,11 +140,21 @@ class MixinEditorCron:
         sel = self.tree.selection()
         if sel:
             paths = [self.get_full_path(x) for x in sel]
+            failed = []
             for idx, path in enumerate(paths, start=1):
-                self.run_ssh_cmd(f"chmod -R 755 {shlex.quote(path)}", True)
+                if not nas_utils.remote_user_tree_allowed(path):
+                    failed.append(path)
+                    continue
+                res = self.run_ssh_cmd_ex(f"chmod -R 755 {shlex.quote(path)}", True)
+                if not getattr(res, "ok", False):
+                    failed.append(path)
+                    continue
                 self.set_status(self.t("msg.editor_cron_perms", idx=idx, total=len(paths), path=path))
                 self.log(f"🛡️ Rechte 755 gesetzt für: {path}")
-            self.set_status(self.t("msg.editor_cron_done", n=len(paths)))
+            if failed:
+                messagebox.showerror(self.t("msg.save_error"), "Rechte nicht geändert:\n" + "\n".join(failed[:8]))
+            else:
+                self.set_status(self.t("msg.editor_cron_done", n=len(paths)))
 
     def save_script(self, as_root):
         if not self._danger_gate():
@@ -143,7 +170,13 @@ class MixinEditorCron:
                 return
             self.log("✅ Zeitplan (Roh) gespeichert.")
         else:
-            path = self._script_path_for_action(fn)
+            loaded = str(getattr(self, "_editor_remote_path", "") or "")
+            loaded_ok = (
+                loaded.startswith("/")
+                and posixpath.basename(loaded) == fn
+                and ".." not in loaded.split("/")
+            )
+            path = loaded if loaded_ok else self._script_path_for_action(fn)
             if path is None:
                 return
             if as_root:
@@ -217,8 +250,10 @@ class MixinEditorCron:
             cmd = f"[ $(date +\\%d) -le 7 ] && {cmd}"
 
         new_line = f"{' '.join(v)} root {cmd}"
-        curr = self._sanitize_stable_cron_text(self.run_ssh_cmd(f"cat {shlex.quote(self.stable_cron_path)}", True))
-        lines = [l.strip() for l in curr.splitlines() if l.strip() and fn not in l]
+        curr = self._read_stable_cron_text()
+        if curr is None:
+            return
+        lines = [l.strip() for l in curr.splitlines() if l.strip() and not nas_utils.cron_line_targets_script(l, fn)]
         lines.append(f"# Job (Host): {fn}\n{new_line}")
         
         if self.write_root_file(self.stable_cron_path, "\n".join(lines)):
@@ -253,8 +288,10 @@ class MixinEditorCron:
             cmd = f"[ $(date +\\%d) -le 7 ] && {cmd}"
             
         new_line = f"{' '.join(v)} root {cmd}"
-        curr = self._sanitize_stable_cron_text(self.run_ssh_cmd(f"cat {shlex.quote(self.stable_cron_path)}", True))
-        lines = [l.strip() for l in curr.splitlines() if l.strip() and fn not in l]
+        curr = self._read_stable_cron_text()
+        if curr is None:
+            return
+        lines = [l.strip() for l in curr.splitlines() if l.strip() and not nas_utils.cron_line_targets_script(l, fn)]
         lines.append(f"# Job (Docker): {fn}\n{new_line}")
         
         if self.write_root_file(self.stable_cron_path, "\n".join(lines)):

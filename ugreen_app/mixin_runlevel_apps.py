@@ -484,9 +484,10 @@ class MixinRunlevelApps:
                     timeout=timeout,
                 )
                 raw = res.output or ""
-                if not res.ok and not raw.strip():
+                if not res.ok:
                     err = raw.strip() or self.t("runlevel_apps.status_err")
-                rows = rlas.parse_scan_output(raw, ui_lang=getattr(self, "ui_lang", "de"))
+                else:
+                    rows = rlas.parse_scan_output(raw, ui_lang=getattr(self, "ui_lang", "de"))
                 roots = self._app_document_roots()
                 rows = rlas.enrich_rows_from_local_sources(
                     rows, ui_lang=getattr(self, "ui_lang", "de"), search_roots=roots

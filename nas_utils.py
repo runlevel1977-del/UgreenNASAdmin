@@ -829,9 +829,49 @@ def is_safe_backup_data_path(path: str, *, require_under_volume_leaf: bool = Fal
     if is_safe_abs_volume_path(p, allow_root_volume=not require_under_volume_leaf):
         return True
     # USB / external mounts — require at least one path component after the root.
-    if re.fullmatch(r"/(?:mnt|media)/[A-Za-z0-9._-]+(?:/[A-Za-z0-9._+/-]+)?", p):
+    if re.fullmatch(r"/(?:mnt|media)/[A-Za-z0-9._@-]+(?:/[A-Za-z0-9._@+/-]+)?", p):
         parts = [x for x in p.split("/") if x]
         return len(parts) >= 2
+    return False
+
+
+def cron_line_targets_script(line: str, script_name: str) -> bool:
+    """True only when this cron line belongs to this script, not a longer name that contains it."""
+    name = (script_name or "").strip()
+    text = (line or "").strip()
+    if not name or not text:
+        return False
+    if text in (f"# Job (Host): {name}", f"# Job (Docker): {name}"):
+        return True
+    quoted = re.escape(name)
+    return bool(re.search(
+        rf"(?:^|\s)--script-name\s+(?:'{quoted}'|\"{quoted}\"|{quoted})(?:\s|$)",
+        text,
+    ))
+
+
+_REMOTE_TREE_ROOTS = {
+    "/", "/home", "/usr", "/etc", "/bin", "/boot", "/root", "/var", "/opt", "/lib", "/sbin",
+}
+
+
+def remote_tree_op_forbidden(path: str) -> bool:
+    """Volume root or a system directory. Recursive delete/chmod must not start here."""
+    p = posixpath.normpath((path or "").strip() or ".")
+    if p in _REMOTE_TREE_ROOTS or p in (".", ""):
+        return True
+    return bool(re.fullmatch(r"/volume\d+", p))
+
+
+def remote_user_tree_allowed(path: str) -> bool:
+    """Delete and recursive chmod only under a volume, home or external mount, never on the mount root."""
+    p = posixpath.normpath((path or "").strip())
+    if not p or remote_tree_op_forbidden(p) or "\x00" in p or ".." in p.split("/"):
+        return False
+    if is_safe_abs_volume_path(p, allow_root_volume=False):
+        return True
+    if p.startswith("/home/") or p.startswith("/mnt/") or p.startswith("/media/"):
+        return True
     return False
 
 

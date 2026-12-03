@@ -197,16 +197,24 @@ class MixinConfigTelegram:
 
     def _connection_read_full_json(self):
         p = self._connection_config_path()
+        self._connection_config_unreadable = False
         if not os.path.isfile(p):
             return {}
         try:
             with open(p, encoding="utf-8") as f:
-                return json.load(f)
+                data = json.load(f)
+            if not isinstance(data, dict):
+                raise ValueError("connection file is not an object")
+            self._connection_config_unreadable = False
+            return data
         except Exception:
-            return {}
+            self._connection_config_unreadable = True
+            return None
 
     def _has_saved_connection_config(self):
         data = self._connection_read_full_json()
+        if data is None:
+            return True
         if not data:
             return False
         try:
@@ -463,6 +471,8 @@ class MixinConfigTelegram:
     def _persist_ui_lang(self):
         p = self._connection_config_path()
         data = self._connection_read_full_json()
+        if data is None:
+            return
         data["ui_lang"] = getattr(self, "ui_lang", "de")
         if hasattr(self, "_connection_profiles") and self._connection_profiles:
             data["profiles"] = self._profiles_sanitized_for_disk()
@@ -555,6 +565,12 @@ class MixinConfigTelegram:
     def _load_connection_config(self):
         self._profile_loading = False
         data = self._connection_read_full_json()
+        if data is None:
+            messagebox.showerror(
+                self.t("msg.connection") if hasattr(self, "t") else "Verbindung",
+                "Die Verbindungsdatei ist defekt oder gesperrt. Es wird nichts überschrieben.",
+            )
+            return
         if not data:
             d = self._connection_default_profile()
             if hasattr(self, "entry_ip"):
@@ -1937,6 +1953,8 @@ if __name__ == "__main__":
                         "docker_update",
                         "dashboard",
                         "ugos_api",
+                        "ssh",
+                        "window",
                     ):
                         if isinstance(raw.get(sec), dict):
                             data[sec].update(raw[sec])
@@ -1966,9 +1984,8 @@ if __name__ == "__main__":
         else:
             peers = [self._second_nas_one_peer_dict(p) for p in peers_src]
         save_pw = hasattr(self, "var_settings_second_nas_save_pw") and self.var_settings_second_nas_save_pw.get()
-        if not save_pw:
-            for p in peers:
-                p["password"] = ""
+        if not save_pw and peers:
+            peers[ai]["password"] = ""
         ai = max(0, min(int(getattr(self, "_second_nas_peer_active", 0) or 0), len(peers) - 1))
         second_nas = dict(peers[ai])
         self._settings_privacy_ensure_struct()
@@ -2055,6 +2072,7 @@ if __name__ == "__main__":
                     ),
                 ),
             },
+            "window": dict(prev.get("window") or {}),
         }
 
     def _settings_status_snapshot(self, cfg=None):
@@ -2586,10 +2604,10 @@ if __name__ == "__main__":
                     return False, f"Telegram HTTP {resp.status}"
                 try:
                     j = json.loads(raw)
-                    if not j.get("ok"):
-                        return False, "Telegram API rejected the request"
                 except json.JSONDecodeError:
-                    pass
+                    return False, "Telegram response was not JSON"
+                if not j.get("ok"):
+                    return False, "Telegram API rejected the request"
                 return True, ""
         except Exception as e:
             return False, type(e).__name__

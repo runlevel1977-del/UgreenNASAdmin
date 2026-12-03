@@ -319,9 +319,13 @@ def apply_docker_vars(content: str, variables: list[DockerDeployVar], values: di
     for v in variables:
         val = (values.get(v.id) if values.get(v.id) is not None else v.default) or ""
         if v.kind == "placeholder" and v.name:
-            out = re.sub(r"\$\{" + re.escape(v.name) + r"\}", val, out)
+            out = re.sub(r"\$\{" + re.escape(v.name) + r"\}", lambda _m, value=val: value, out)
             # $VAR aber nicht ${VAR} (sonst bricht ${NAME})
-            out = re.sub(r"(?<!\$)\$(?!\{)" + re.escape(v.name) + r"\b", val, out)
+            out = re.sub(
+                r"(?<!\$)\$(?!\{)" + re.escape(v.name) + r"\b",
+                lambda _m, value=val: value,
+                out,
+            )
         elif v.kind == "volume" and v.vol_prefix and v.vol_host is not None:
             if v.vol_prefix == "__SOURCE_LINE__":
                 old = v.vol_host
@@ -343,8 +347,12 @@ def apply_docker_vars(content: str, variables: list[DockerDeployVar], values: di
                 new_map = f"{parts[0]}:{val}:{parts[2]}"
             else:
                 new_map = old
-            if old in out:
-                out = out.replace(old, new_map, 1)
+            if old != new_map:
+                out = re.sub(
+                    r"(?<![\d.])" + re.escape(old) + r"(?=/|\s|$|[\"'])",
+                    lambda _m, value=new_map: value,
+                    out,
+                )
         elif v.kind == "env" and v.env_key:
             old_pat = re.compile(
                 r"((?:-e|--env)\s+" + re.escape(v.env_key) + r"=)([^\s]+)",

@@ -175,6 +175,7 @@ PUBLIC_TEST_FILES = frozenset(
         "test_nas_utils_ugos_serv.py",
         "test_window_geometry.py",
         "test_transfer_filter.py",
+        "test_review_path_guards.py",
         "test_runlevel_apps_scan.py",
         "test_upload_directory_permissions.py",
         "test_upload_stream.py",

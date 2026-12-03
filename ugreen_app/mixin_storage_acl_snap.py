@@ -215,7 +215,7 @@ class MixinStorageAclSnap:
             try:
                 ssh.connect(self.entry_ip.get().strip(), **self._ssh_connect_kwargs(timeout=40, banner_timeout=60, auth_timeout=60))
                 self._ssh_transport_keepalive(ssh)
-                cmd = f"dd if={shlex.quote(dev)} bs=4M status=none"
+                cmd = f"sudo -n dd if={shlex.quote(dev)} bs=4M status=none"
                 stdin, stdout, stderr = ssh.exec_command(cmd)
                 try:
                     stdin.close()
@@ -337,7 +337,7 @@ class MixinStorageAclSnap:
             try:
                 ssh.connect(self.entry_ip.get().strip(), **self._ssh_connect_kwargs(timeout=40, banner_timeout=60, auth_timeout=60))
                 self._ssh_transport_keepalive(ssh)
-                cmd = f"dd of={shlex.quote(dev)} bs=4M conv=fsync status=none"
+                cmd = f"sudo -n dd of={shlex.quote(dev)} bs=4M conv=fsync status=none"
                 stdin, stdout, stderr = ssh.exec_command(cmd)
                 sent = 0
                 last_tick = time.time()
@@ -699,10 +699,11 @@ class MixinStorageAclSnap:
         if not p:
             return
         sq = self._shell_quote(p)
-        out = self.run_ssh_cmd(f"chmod 755 {sq}", True)
+        res = self.run_ssh_cmd_ex(f"chmod 755 {sq}", True)
         self.acl_output.delete("1.0", tk.END)
-        self.acl_output.insert(tk.END, out)
-        self.acl_show_stat()
+        self.acl_output.insert(tk.END, res.output or "")
+        if getattr(res, "ok", False):
+            self.acl_show_stat()
 
     def acl_chmod_777_rec_path(self):
         if not self._danger_gate():
@@ -710,13 +711,17 @@ class MixinStorageAclSnap:
         p = self._acl_target_path()
         if not p:
             return
+        if not nas_utils.remote_user_tree_allowed(p):
+            messagebox.showerror(self.t("acl.chmod777_title"), f"chmod -R wird für diesen Pfad nicht ausgeführt:\n{p}")
+            return
         if not messagebox.askyesno(self.t("acl.chmod777_title"), self.t("acl.chmod777_confirm", path=p)):
             return
         sq = self._shell_quote(p)
-        out = self.run_ssh_cmd(f"chmod -R 777 {sq}", True)
+        res = self.run_ssh_cmd_ex(f"chmod -R 777 {sq}", True)
         self.acl_output.delete("1.0", tk.END)
-        self.acl_output.insert(tk.END, out)
-        self.acl_show_stat()
+        self.acl_output.insert(tk.END, res.output or "")
+        if getattr(res, "ok", False):
+            self.acl_show_stat()
 
     def acl_chmod_custom(self):
         if not self._danger_gate():

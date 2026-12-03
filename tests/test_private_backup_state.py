@@ -70,6 +70,7 @@ class PrivateBackupStateTests(unittest.TestCase):
     def test_sync_publishes_private_helper_and_state_before_cron(self):
         ui = self.ui()
         ui.scheduled_backup_jobs = []
+        ui._scheduled_backup_loaded_cron = ""
         ui.run_ssh_cmd_ex.return_value = SimpleNamespace(ok=True, output="")
         self.run_worker(ui.scheduled_backup_sync_to_nas)
         ui.write_root_file.assert_not_called()
@@ -83,6 +84,7 @@ class PrivateBackupStateTests(unittest.TestCase):
     def test_helper_failure_preserves_state_and_cron(self):
         ui = self.ui()
         ui.scheduled_backup_jobs = []
+        ui._scheduled_backup_loaded_cron = ""
         ui.run_ssh_cmd_ex.return_value = SimpleNamespace(ok=True, output="")
         ui._ssh_mgr.run_root_transaction.return_value = (False, "synthetic failure")
         self.run_worker(ui.scheduled_backup_sync_to_nas)
@@ -90,7 +92,7 @@ class PrivateBackupStateTests(unittest.TestCase):
         self.assertIn("sync_fail", ui._backup_log.call_args.args[0])
 
     def test_first_sync_creates_private_directory_through_checked_writer(self):
-        ui = self.ui(); ui.scheduled_backup_jobs = []
+        ui = self.ui(); ui.scheduled_backup_jobs = []; ui._scheduled_backup_loaded_cron = ""
         ui.run_ssh_cmd_ex.return_value = SimpleNamespace(ok=True, output="")
         self.run_worker(ui.scheduled_backup_sync_to_nas)
         source = ui._ssh_mgr.run_root_transaction.call_args.args[3]

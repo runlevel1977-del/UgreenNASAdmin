@@ -1208,17 +1208,10 @@ class MixinTransfer:
                                 time.sleep(0.6 + 0.2 * attempt)
                                 connect_sftp(frequent=False)
                                 files_since_full = 0
-                                self._sftp_try_remove_remote(sftp, remote_path)
 
             except Exception as e:
                 err = e
-                if cancel_evt.is_set():
-                    # best-effort cleanup
-                    try:
-                        for rp in uploaded_paths[-10:]:
-                            self.run_ssh_cmd(f"rm -f {shlex.quote(rp)}", True, update_status=False)
-                    except Exception:
-                        pass
+                # A cancelled upload keeps files already stored. Removing them would also delete NAS files that were replaced.
             finally:
                 if err is None and not cancel_evt.is_set():
                     try:

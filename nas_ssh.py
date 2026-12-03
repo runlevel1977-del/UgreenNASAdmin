@@ -718,10 +718,27 @@ class SSHManager:
                     ssh_key_passphrase=ssh_key_passphrase,
                 )
                 sftp = self._client.open_sftp()
+                tmp = rp + ".ugreen-partial"
                 try:
-                    f = sftp.file(rp, "wb")
+                    try:
+                        sftp.remove(tmp)
+                    except Exception:
+                        pass
+                    f = sftp.file(tmp, "wb")
                     f.write(local_bytes)
+                    f.flush()
                     f.close()
+                    try:
+                        sftp.posix_rename(tmp, rp)
+                    except Exception:
+                        try:
+                            sftp.rename(tmp, rp)
+                        except Exception:
+                            try:
+                                sftp.remove(rp)
+                            except Exception:
+                                pass
+                            sftp.rename(tmp, rp)
                 finally:
                     try:
                         sftp.close()

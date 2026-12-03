@@ -31,6 +31,7 @@ class TestShellSafety(unittest.TestCase):
         self.assertTrue(nas_utils.is_safe_backup_data_path("/volume1/backup/x", require_under_volume_leaf=True))
         self.assertFalse(nas_utils.is_safe_backup_data_path("/volume1", require_under_volume_leaf=True))
         self.assertTrue(nas_utils.is_safe_backup_data_path("/mnt/usb1/data"))
+        self.assertTrue(nas_utils.is_safe_backup_data_path("/mnt/@usb/sda1/backup"))
         self.assertFalse(nas_utils.is_safe_backup_data_path("/"))
 
 

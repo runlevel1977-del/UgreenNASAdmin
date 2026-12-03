@@ -247,7 +247,7 @@ def _send_email(cfg: dict[str, Any], subject: str, body: str) -> tuple[bool, str
         return False, type(e).__name__
 
 
-def _notify(cfg: dict[str, Any], host: str, lines: list[str]) -> None:
+def _notify(cfg: dict[str, Any], host: str, lines: list[str]) -> bool:
     plain = f"{'='*40}\n{host}\n" + "\n".join(lines)
     tg_text, tg_mode = _format_notify_telegram(cfg, host, lines)
     alert_word = _tr(cfg, "Alarm", "Alert")
@@ -258,32 +258,41 @@ def _notify(cfg: dict[str, Any], host: str, lines: list[str]) -> None:
     ch = (cfg.get("notify_channel") or "telegram").strip().lower()
     if ch not in ("telegram", "email", "both"):
         ch = "telegram"
+    sent = False
     if ch in ("telegram", "both"):
         tok = (cfg.get("bot_token") or "").strip()
         cid = str(cfg.get("chat_id") or "").strip()
         if tok and cid:
             ok, err = _send_telegram(tok, cid, tg_text, parse_mode=tg_mode)
-            if not ok and tg_mode == "HTML":
+            if ok:
+                sent = True
+            elif tg_mode == "HTML":
                 ok2, err2 = _send_telegram(tok, cid, plain[:4000], parse_mode=None)
-                if not ok2:
+                if ok2:
+                    sent = True
+                else:
                     print(f"telegram failed: {err} / fallback: {err2}", file=sys.stderr)
-            elif not ok:
+            else:
                 print(f"telegram failed: {err}", file=sys.stderr)
         elif ch != "both":
             print("telegram: token/chat_id missing", file=sys.stderr)
     if ch in ("email", "both"):
         ok, err = _send_email(cfg, subject, plain)
-        if not ok:
+        if ok:
+            sent = True
+        else:
             print(f"email failed: {err}", file=sys.stderr)
+    return sent
 
 
 def _cooldown_ok(state: dict[str, Any], key: str, cool: int) -> bool:
     now = time.time()
-    last = float(state.get(key, 0))
-    if now - last < cool:
-        return False
-    state[key] = now
-    return True
+    last = float(state.get(key, 0) or 0)
+    return now - last >= cool
+
+
+def _cooldown_mark(state: dict[str, Any], key: str) -> None:
+    state[key] = time.time()
 
 
 def _docker_exited_and_bad(status: str) -> bool:
@@ -430,10 +439,13 @@ def run_checks(cfg: dict[str, Any], state: dict[str, Any], *, force_notify: bool
     cool = max(60, int(cfg.get("cooldown_sec", 3600)))
     host = _hostname()
     alerts: list[str] = []
+    pending_keys: list[str] = []
 
     def emit(key: str, msg: str) -> None:
         if force_notify or _cooldown_ok(state, key, cool):
             alerts.append(msg)
+            if not force_notify:
+                pending_keys.append(key)
 
     if cfg.get("check_disk", True):
         code, df = _run("df -P 2>/dev/null", 60)
@@ -738,15 +750,19 @@ def run_checks(cfg: dict[str, Any], state: dict[str, Any], *, force_notify: bool
                                 "docker start " + qn + " 2>&1 || sudo -n docker start " + qn + " 2>&1",
                                 120,
                             )
-                            if rc != 0:
+                            if rc == 0:
+                                if not force_notify:
+                                    _cooldown_mark(state, key)
+                            else:
                                 emit(
                                     f"docker_autostart_fail_{nm}",
                                     _tr(cfg, f"docker start {nm} fehlgeschlagen:\n", f"docker start {nm} failed:\n")
                                     + out[:500],
                                 )
 
-    if alerts:
-        _notify(cfg, host, alerts)
+    if alerts and _notify(cfg, host, alerts):
+        for key in pending_keys:
+            _cooldown_mark(state, key)
 
 
 def _run_smtp_test(cfg_path: str) -> int:

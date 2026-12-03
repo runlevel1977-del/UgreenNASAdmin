@@ -1,0 +1,777 @@
+{
+  "schema": 1,
+  "python_packages": {
+    "aiohappyeyeballs": "2.7.1",
+    "aiohttp": "3.14.5",
+    "aiosignal": "1.4.0",
+    "altgraph": "0.17.5",
+    "attrs": "26.1.0",
+    "bcrypt": "5.0.0",
+    "beautifulsoup4": "4.15.0",
+    "certifi": "2026.11.20",
+    "cffi": "2.1.1",
+    "charset-normalizer": "3.5.3",
+    "colorama": "0.4.6",
+    "cryptography": "50.0.2",
+    "defusedxml": "0.7.1",
+    "edge-tts": "7.4.2",
+    "filelock": "4.3.2",
+    "fonttools": "4.69.1",
+    "fpdf2": "2.9.0",
+    "frozenlist": "1.8.0",
+    "fsspec": "2026.9.0",
+    "idna": "3.20",
+    "imageio": "2.38.2",
+    "imageio-ffmpeg": "0.8.2",
+    "iniconfig": "2.3.1",
+    "invoke": "3.0.3",
+    "jaraco-classes": "3.4.0",
+    "jaraco-context": "6.1.2",
+    "jaraco-functools": "4.6.0",
+    "jinja2": "3.1.6",
+    "keyring": "25.7.0",
+    "llvmlite": "0.50.0",
+    "lxml": "6.2.1",
+    "markupsafe": "3.0.4",
+    "more-itertools": "11.2.1",
+    "mpmath": "1.3.0",
+    "multidict": "7.2.1",
+    "networkx": "3.7",
+    "numba": "0.68.1",
+    "numpy": "2.5.5",
+    "openai-whisper": "20250625",
+    "packaging": "26.4",
+    "paramiko": "5.1.0",
+    "pefile": "2024.8.26",
+    "pillow": "13.0.0",
+    "pip": "26.3",
+    "pluggy": "1.7.0",
+    "propcache": "0.5.4",
+    "pycparser": "3.12",
+    "pygments": "2.21.0",
+    "pyinstaller": "6.22.3",
+    "pyinstaller-hooks-contrib": "2026.10",
+    "pynacl": "1.6.2",
+    "pypdf": "7.2.0",
+    "pytest": "9.2.0",
+    "python-docx": "1.2.0",
+    "pywin32-ctypes": "0.2.3",
+    "pyyaml": "6.0.4",
+    "regex": "2026.11.30",
+    "reportlab": "5.1.2",
+    "requests": "2.34.2",
+    "setuptools": "84.2.1",
+    "soupsieve": "4.1.3",
+    "sympy": "1.14.0",
+    "tabulate": "0.10.0",
+    "tiktoken": "0.14.0",
+    "torch": "2.15.0",
+    "tqdm": "4.70.1",
+    "typing-extensions": "4.16.0",
+    "urllib3": "2.8.0",
+    "yarl": "1.25.1"
+  },
+  "native_files": [
+    {
+      "file": "installer/UgreenNASAdmin_setup_23.8.87.exe",
+      "size": 29911046,
+      "sha256": "cd8c130ccdb7b4d06187527cc9ace2204eeeb3c905d013c1a2b1ce2798b0f8cb",
+      "file_version": "0.0.0.0",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/_asyncio.pyd",
+      "size": 74096,
+      "sha256": "c77de90cad749087a0c5dc5e19d78d24f6ef44e7e5ac19b8420cfc0cea62395d",
+      "file_version": "3.12.10150.1013",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/_bz2.pyd",
+      "size": 86896,
+      "sha256": "65f610646d10d5babea080e060d244b546ec52c54012e5e937dc72dcc2e2e7bc",
+      "file_version": "3.12.10150.1013",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/_cffi_backend.cp312-win_amd64.pyd",
+      "size": 181248,
+      "sha256": "9af5e4f68a41f26b726f2e9424f9d58a4f5666189f6a48be95f406b257102aec",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/_ctypes.pyd",
+      "size": 127480,
+      "sha256": "0e56107a891100535f2da79d85a5ae65ff1227b4765bd108f8593ac1a1110d81",
+      "file_version": "3.12.10150.1013",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/_decimal.pyd",
+      "size": 262000,
+      "sha256": "aeacfead2befcc0768063a037bb64bd32109ae09cb144e5f571b04dd7965db9d",
+      "file_version": "3.12.10150.1013",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/_elementtree.pyd",
+      "size": 135160,
+      "sha256": "5009a9a53c03ef8387443b5cf6ce08e5c3a79727466a0b931c5bbca915bf89ca",
+      "file_version": "3.12.10150.1013",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/_hashlib.pyd",
+      "size": 68976,
+      "sha256": "03d233dbace599168eaffec823de6ed7beec8c2a4ebfe9b8a3d8e042a59af3ba",
+      "file_version": "3.12.10150.1013",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/_lzma.pyd",
+      "size": 161136,
+      "sha256": "e3deecc1f59a3b811c608861decd84de1e8df8bafd5e2b39188861318c5a38cf",
+      "file_version": "3.12.10150.1013",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/_multiprocessing.pyd",
+      "size": 37368,
+      "sha256": "2c636df7059cb0dd7e978dd735c7c5c8ddb09cf94754cf9e232296b96c5c545a",
+      "file_version": "3.12.10150.1013",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/_overlapped.pyd",
+      "size": 57336,
+      "sha256": "662126ff80c3a1b4cedf74074029c12ae4743e6d3b37376e39ac70aacb7d4d3c",
+      "file_version": "3.12.10150.1013",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/_queue.pyd",
+      "size": 33784,
+      "sha256": "48e76e0ad63f6932b4a77b5819f41c1e7595636ca8d9e824f0943a14b8bb5035",
+      "file_version": "3.12.10150.1013",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/_socket.pyd",
+      "size": 85496,
+      "sha256": "3efa4636cf9e350856f6927d67a4c2564bf9bd2758a00bbf17d3aece5b60016d",
+      "file_version": "3.12.10150.1013",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/_ssl.pyd",
+      "size": 179432,
+      "sha256": "0bc527d2dbc50009f43b2ed5d5982c4f63f4b647647ffa9eda612dcda80f6040",
+      "file_version": "3.12.10150.1013",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/_tkinter.pyd",
+      "size": 68600,
+      "sha256": "ed2f7b2c9984032cfb046923b45bb745f6e819730c086e559777665b45e8390e",
+      "file_version": "3.12.10150.1013",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/_uuid.pyd",
+      "size": 27128,
+      "sha256": "acce4f281d7ffb2dec0997527faf25b1df62ad7bd3032c568ddcf65c90edc867",
+      "file_version": "3.12.10150.1013",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/_wmi.pyd",
+      "size": 40304,
+      "sha256": "a980f1e7a29842bd946863fc2693fbeb555a9dc0f9e1630dfed9a2fcdef3ece2",
+      "file_version": "3.12.10150.1013",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-console-l1-1-0.dll",
+      "size": 22984,
+      "sha256": "47b4b7551ebaa36a0ccd24f34794e9de34f6156c49fae54146b4be1bf4e47227",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-datetime-l1-1-0.dll",
+      "size": 23024,
+      "sha256": "c1ec57e96c5e4bbc40995974942a9524f7ad4cc54df68f995e5cee83dbef3a47",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-debug-l1-1-0.dll",
+      "size": 23024,
+      "sha256": "756ea5df431c929da15e581c995a0d4ca9a725c0fa4d33457ec3844b7dc031ab",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-errorhandling-l1-1-0.dll",
+      "size": 22984,
+      "sha256": "a88551981036f91ad357d80be1bfcbd4264976f0aea4cc30165c8a290f57a70d",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-fibers-l1-1-0.dll",
+      "size": 22984,
+      "sha256": "8e108bd35d7bd31a1500d1c23d16fad4a688d32f1f4e38d2b6ddb984e712f05b",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-fibers-l1-1-1.dll",
+      "size": 22984,
+      "sha256": "aac174d1b6f691ef77993a81bc5a8389c3877997ff62200e6b25eadad6d4813f",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-file-l1-1-0.dll",
+      "size": 27080,
+      "sha256": "3c2945762bb0048a72335db5e88fb953f6f76a2e0fe1d8ecb863b326b0847cf9",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-file-l1-2-0.dll",
+      "size": 22984,
+      "sha256": "f894eecf1e6685438c5533ba4f577f60d8a5edb7a11d55baf28a2f69b14ec746",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-handle-l1-1-0.dll",
+      "size": 22984,
+      "sha256": "f1553d380bed0ce6fb10a2fb3b31bc3aa80d556043d0636b8667172503d0aa68",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-heap-l1-1-0.dll",
+      "size": 23024,
+      "sha256": "9ab0e4eabdbae138ed700e39ef3290e46bfec2fe9fafc7fa7989b4a4360ff557",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-interlocked-l1-1-0.dll",
+      "size": 22984,
+      "sha256": "cd721a3fbbc0b9e1cecc22b4e594c0d829a70bc48db2225c57667bcc5b1116a2",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-libraryloader-l1-1-0.dll",
+      "size": 23024,
+      "sha256": "6692507b71728e169410cccd7353d8444b810ee0534c53f1ef6da3d2eb0168f1",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-localization-l1-2-0.dll",
+      "size": 22984,
+      "sha256": "b93079a684effa5bac7a64a72422e405b07f8975cb16d0c3f0a454dbcdee8323",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-memory-l1-1-0.dll",
+      "size": 22984,
+      "sha256": "22e982bba22d7d8306837c51b824e29291d1a63447cd4ffca6619b21bbd9a61b",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-namedpipe-l1-1-0.dll",
+      "size": 22984,
+      "sha256": "a8efe9c9451f0c1f672fcc7bc11f9fd7dd6d381aa12d0a7e3b1e12e96c72e06b",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-processenvironment-l1-1-0.dll",
+      "size": 22984,
+      "sha256": "addc4e36934374120754050c20d81930597df3ce1aa1f3d7df85d177c9c86582",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-processthreads-l1-1-0.dll",
+      "size": 22984,
+      "sha256": "58b308e5e8f09a0f15c4e60a121dade362fa96053d3aa9dd9362aa3c169fd422",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-processthreads-l1-1-1.dll",
+      "size": 23024,
+      "sha256": "7c5648f984cd106b5effa964a299b81eb1ac5b50badc3fc9dc45287f6c2d124f",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-profile-l1-1-0.dll",
+      "size": 22984,
+      "sha256": "bf8c336d0f466ad4c23bc6de63ca796ac65e5193a4985438f0f6d5c10407a10c",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-rtlsupport-l1-1-0.dll",
+      "size": 23024,
+      "sha256": "443edeb6f4cd3efab551dfaa90c91bc808088583c1df69187ef47683e33d7b85",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-string-l1-1-0.dll",
+      "size": 22984,
+      "sha256": "386f7dece00535715b009d8f173e146c8362e94703085c1be39cbb3995fe52eb",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-synch-l1-1-0.dll",
+      "size": 23024,
+      "sha256": "de3e7f807c010050f35ff4710e087c9cfa849bd732cf9278ec7e37a57e5088de",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-synch-l1-2-0.dll",
+      "size": 22984,
+      "sha256": "908c835aeaf198cecc039fbf8d01f23fa33f5beb379ed242ee59ca09a686a810",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-sysinfo-l1-1-0.dll",
+      "size": 22984,
+      "sha256": "4fa4b856d9d0dadda1359c9b350aa686a3fdca09e4a15c1c40f1c758db05b183",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-sysinfo-l1-2-0.dll",
+      "size": 22984,
+      "sha256": "1cb07625af979e2b475ed1a08ebe05920cc0ddcde76244220612d4e626c5ee45",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-timezone-l1-1-0.dll",
+      "size": 22984,
+      "sha256": "aef9971342d2a60b42edf40e05061316d53875685ec6b5368aaa24aa48f2abff",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-core-util-l1-1-0.dll",
+      "size": 23024,
+      "sha256": "3f329cb204067db94a011af3117c3075a4d8af3bae217ca05d056fb304a42118",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-crt-conio-l1-1-0.dll",
+      "size": 23024,
+      "sha256": "829612686e6c9cb6f0ea9e7fb32a422d5785464023723ba90e9912e2467d3e49",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-crt-convert-l1-1-0.dll",
+      "size": 27080,
+      "sha256": "3220c7027fa676847465b5553daf071bb0d4aa44108570a5ed410a8964fcb6e1",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-crt-environment-l1-1-0.dll",
+      "size": 22984,
+      "sha256": "48b8b4d0cb99672fe2a4e4bbd4d2f380c39066c7fbd68caa4b9769ba98b3afca",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-crt-filesystem-l1-1-0.dll",
+      "size": 22984,
+      "sha256": "4b0e381405afe83e3233e98556997bc684b3380112e3d9a284ebfe4504bd9a49",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-crt-heap-l1-1-0.dll",
+      "size": 22984,
+      "sha256": "8b9ab8ef10a217e40b6fe16b00184798cad234f238c72aaae440a8cd986db7d2",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-crt-locale-l1-1-0.dll",
+      "size": 22984,
+      "sha256": "b2e920f8441e271a9b074378c50ee4c29e9cfaebcd4e0130f4859d8758e718f9",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-crt-math-l1-1-0.dll",
+      "size": 31176,
+      "sha256": "c38888843f73e2b338a21216af1f7859d93aa0bf349f68e996d83c3d6bbabb6a",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-crt-private-l1-1-0.dll",
+      "size": 76232,
+      "sha256": "b07673979659b96efa57126572b45fb12790316c0e8d8417aac96520b038b896",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-crt-process-l1-1-0.dll",
+      "size": 22984,
+      "sha256": "fe248055bf864324ade87ab6d2ceca95db7a0acc24f0722cd79ba564b9a12174",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-crt-runtime-l1-1-0.dll",
+      "size": 27080,
+      "sha256": "1b485c1c4caebed423387f16c61467dc4856aff865dc5d8b09b4a34d2df59803",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-crt-stdio-l1-1-0.dll",
+      "size": 27080,
+      "sha256": "16591a4cf8f444a41f0564dbb1fda88a094d9aa982e91b739ceea706bf2f0104",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-crt-string-l1-1-0.dll",
+      "size": 27080,
+      "sha256": "eb771f8adb252d58168fa4680cb17c85b3b9dd68d34a3c1c446e7c439fbae1cd",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-crt-time-l1-1-0.dll",
+      "size": 22984,
+      "sha256": "2465a5952c41f8386a486be94d3274bdd254b6e9ba6b153bd5d490eb9ec79738",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/api-ms-win-crt-utility-l1-1-0.dll",
+      "size": 22984,
+      "sha256": "4fe2f763c9e5d42cc7a6b73381dcd17869851f031c16b8d4d52bf45fe54cc83e",
+      "file_version": "10.0.28000.3481",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/bcrypt/_bcrypt.pyd",
+      "size": 305152,
+      "sha256": "898d1fe05e287d66bd379f26eb49d27a260f14666c7dc8b1719dae8c489abff0",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/charset_normalizer/cd.cp312-win_amd64.pyd",
+      "size": 119808,
+      "sha256": "9ad3b203a1c35de546e07b5d937f532bd3a2bd1728dc504ac51e8e8af45995a8",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/charset_normalizer/md.cp312-win_amd64.pyd",
+      "size": 211968,
+      "sha256": "afd9899943bc8f3901599cb808c27d4e9abe8d4d67cd1731b5411ac96275b1ba",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/cryptography/hazmat/bindings/_rust.pyd",
+      "size": 9897472,
+      "sha256": "1d4332a447cab13dec8e3a533ad579e0e562b79e40822c931f33769758fc7156",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/libcrypto-3.dll",
+      "size": 5231472,
+      "sha256": "ccfffddcd3defb8d899026298af9af43bc186130f8483d77e97c93233d5f27d7",
+      "file_version": "3.0.16.0",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/libffi-8.dll",
+      "size": 39696,
+      "sha256": "eff52743773eb550fcc6ce3efc37c85724502233b6b002a35496d828bd7b280a",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/libssl-3.dll",
+      "size": 794992,
+      "sha256": "007142039f04d04e0ed607bda53de095e5bc6a8a10d26ecedde94ea7d2d7eefe",
+      "file_version": "3.0.16.0",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/nacl/_sodium.pyd",
+      "size": 405504,
+      "sha256": "57822e7aed944269943bcb855fc14560a5b6ae38869de4e3d00c380a5119ecc7",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/numpy/_core/_multiarray_tests.cp312-win_amd64.pyd",
+      "size": 66048,
+      "sha256": "0493a4809f9c427ad266d3b9a2bc1208247757395329fc38baafeff6a2dc3352",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/numpy/_core/_multiarray_umath.cp312-win_amd64.pyd",
+      "size": 3855872,
+      "sha256": "50fee2706de28b9bc1d10f8bdbd198668f5a0ddfa8830a4074e7638db8fcccd2",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/numpy/fft/_pocketfft_umath.cp312-win_amd64.pyd",
+      "size": 276480,
+      "sha256": "940cdb765d44d03e2c6d590381cf74a9eb48fa30afb4474e09ea436d36268fae",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/numpy/linalg/_umath_linalg.cp312-win_amd64.pyd",
+      "size": 112640,
+      "sha256": "cae021d0778d9dfc900002916ed1284b252552b4139788098522a0abf4a15b82",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/numpy/random/_bounded_integers.cp312-win_amd64.pyd",
+      "size": 208896,
+      "sha256": "9dc80bbfba29388cac97134a15dac0511cc75b7c30a53ba802bd780cde3d20d6",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/numpy/random/_common.cp312-win_amd64.pyd",
+      "size": 177152,
+      "sha256": "8872db9eb8eb82368465293020d1467d1a345a4d963ecdb72262f1c3a4dea10a",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/numpy/random/_generator.cp312-win_amd64.pyd",
+      "size": 624640,
+      "sha256": "8513c2d0b08481365e4980f3dcb9cd8bbe8e8a153026d5f50eaae46476e9f35c",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/numpy/random/_mt19937.cp312-win_amd64.pyd",
+      "size": 93184,
+      "sha256": "fa73341778575309bd9634f96872ee4e266cd134ae7e241b42c82184f68739cb",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/numpy/random/_pcg64.cp312-win_amd64.pyd",
+      "size": 105984,
+      "sha256": "03c2c316438742c28d01897a186a8ecfeb939de40836c6392b58a2b16440eb08",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/numpy/random/_philox.cp312-win_amd64.pyd",
+      "size": 92672,
+      "sha256": "2c39a1ff19d02c696ac487f1d69d3aa690edaf071405d034a11d96ad2e63fe30",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/numpy/random/_sfc64.cp312-win_amd64.pyd",
+      "size": 64000,
+      "sha256": "b7ebb2f54e0b6f5aac932a047a8250d29d591bc313169c3a97afdfa726bec7d6",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/numpy/random/bit_generator.cp312-win_amd64.pyd",
+      "size": 173568,
+      "sha256": "79cad5a9390b7d946e70f67670abf302a1e9f2183f783fa92c8c90b8ec8b43cf",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/numpy/random/mtrand.cp312-win_amd64.pyd",
+      "size": 522752,
+      "sha256": "c19336d2cd2c57fc3a046f3e3dcbf3f30b5fbed9db5d725019f16dac15397b6a",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/numpy.libs/libscipy_openblas64_-4e39871015dc1470c682dc512497ee22.dll",
+      "size": 20589568,
+      "sha256": "4e39871015dc1470c682dc512497ee22cc0dd189fc35aac1d6767605843f2a7a",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/numpy.libs/msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll",
+      "size": 575056,
+      "sha256": "a4c2229bdc2a2a630acdc095b4d86008e5c3e3bc7773174354f3da4f5beb9cde",
+      "file_version": "14.40.33810.0",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/PIL/_avif.cp312-win_amd64.pyd",
+      "size": 7893504,
+      "sha256": "3c31d65c8b3b4c91ac2838d5c843a6b2479d775b6904fe654d60b56d41772411",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/PIL/_imaging.cp312-win_amd64.pyd",
+      "size": 2662400,
+      "sha256": "7140f56d38dd6cd51512f8122386bcb914c5df2a82eb5f719c973527d9213cee",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/PIL/_imagingcms.cp312-win_amd64.pyd",
+      "size": 275456,
+      "sha256": "2640857cace64d69735bdcaa3987e9ad70f85168abc1a8662079c77ac44b5301",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/PIL/_imagingft.cp312-win_amd64.pyd",
+      "size": 2250752,
+      "sha256": "985228f6086171978abb5d04f2f625c489fdc9d7f0a92f2077a621ff184a599e",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/PIL/_imagingtk.cp312-win_amd64.pyd",
+      "size": 14336,
+      "sha256": "e1c87f73e96d2269395624d03b3808300f4b0f795f5fad1ecc3d1492e5dcc7c2",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/PIL/_webp.cp312-win_amd64.pyd",
+      "size": 415744,
+      "sha256": "bb9c64d38a6e4857bd3358e14dbe6cf3a4593b1efcd1185fdba1ef8931550896",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/pyexpat.pyd",
+      "size": 205304,
+      "sha256": "d615e193d1affcdbfe504e90d3621cbdcff94bf72b79d899126534507fd6d27a",
+      "file_version": "3.12.10150.1013",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/python3.dll",
+      "size": 70376,
+      "sha256": "fb975a606e7fbf74f64260e3f60c3490b4f74a183c0926fd6ed1ac4c52ac7b1c",
+      "file_version": "3.12.10150.1013",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/python312.dll",
+      "size": 6945272,
+      "sha256": "9a0e3435aaa680d868150f87ab3e388ad2eebc22f87e036155c7b4eda8cd2120",
+      "file_version": "3.12.10150.1013",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/select.pyd",
+      "size": 33136,
+      "sha256": "d4d7181b11db0bd22a6cd5cda6f8583d1f5c77615fd0a6ca33350619d6e0438a",
+      "file_version": "3.12.10150.1013",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/tcl86t.dll",
+      "size": 1841896,
+      "sha256": "b894e0c9a7d2b56f9f202de5044221cfc0938cbd9ffaca6b6793bba486e28081",
+      "file_version": "8.6.2.15",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/tk86t.dll",
+      "size": 1590776,
+      "sha256": "3883976d6270c44cf43b0f4e3b925259a36c42f586680a93dfe6a3fdfb5b4939",
+      "file_version": "8.6.2.15",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/ucrtbase.dll",
+      "size": 1399656,
+      "sha256": "dedb7611e1abc1ff3852dcac3d4c93a048d729e25b061973b9969f22698f14ca",
+      "file_version": "10.0.26100.9711",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/unicodedata.pyd",
+      "size": 1140592,
+      "sha256": "208ee1cd3cbad0828433ca7246b05be2b1ff5569983d27d296c0b38888585488",
+      "file_version": "3.12.10150.1013",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/VCRUNTIME140.dll",
+      "size": 120400,
+      "sha256": "052ad6a20d375957e82aa6a3c441ea548d89be0981516ca7eb306e063d5027f4",
+      "file_version": "14.42.34438.0",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/VCRUNTIME140_1.dll",
+      "size": 49776,
+      "sha256": "6a99bc0128e0c7d6cbbf615fcc26909565e17d4ca3451b97f8987f9c6acbc6c8",
+      "file_version": "14.42.34438.0",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/_internal/yaml/_yaml.cp312-win_amd64.pyd",
+      "size": 252416,
+      "sha256": "277465fd0529f2ed6becc30beea079f040442d5c8fba5bd61364eefab140bc50",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    },
+    {
+      "file": "portable/_internal/zlib1.dll",
+      "size": 148336,
+      "sha256": "a3a9487dd7a27be0296731513a5c1d9005bd3acf5861ccbe0aabca3984f51c4f",
+      "file_version": "1.3.1.0",
+      "review": "map-to-component-and-advisories"
+    },
+    {
+      "file": "portable/UgreenNASAdmin.exe",
+      "size": 9082098,
+      "sha256": "c1ddda6691062be41762ea85d8dcc2e45f7b9dbf061b5ee5cf5101cb5513f062",
+      "file_version": null,
+      "review": "version-unknown-review-required"
+    }
+  ],
+  "scope": "Complete DLL/PYD/EXE file inventory; hashes and resource versions do not identify every statically linked component or prove vulnerability freedom"
+}

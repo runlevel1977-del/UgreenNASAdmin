@@ -19,6 +19,7 @@
     "charset-normalizer": "3.5.3",
     "colorama": "0.4.6",
     "cryptography": "50.0.2",
+    "deep-translator": "1.11.4",
     "defusedxml": "0.7.1",
     "edge-tts": "7.4.2",
     "filelock": "4.3.2",

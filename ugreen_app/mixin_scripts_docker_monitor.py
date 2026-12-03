@@ -491,6 +491,7 @@ class MixinScriptsDockerMonitor:
         def worker():
             total = len(names)
             total_start = time.time()
+            failed_names: list[str] = []
             for idx, name in enumerate(names, start=1):
                 step_start = time.time()
                 qname = shlex.quote(name)
@@ -580,6 +581,7 @@ class MixinScriptsDockerMonitor:
                 self.root.after(0, apply_step)
 
                 if failed:
+                    failed_names.append(name)
                     if continue_on_error:
                         def apply_warn(i=idx, n=total, nm=name):
                             self.docker_log_view.insert(
@@ -611,7 +613,13 @@ class MixinScriptsDockerMonitor:
                 self.docker_log_view.insert(tk.END, self.t("docker.update_total_done", sec=total_sec) + "\n")
                 self.docker_log_view.see(tk.END)
                 self.root.after(1200, self.refresh_docker_list)
-                messagebox.showinfo(self.t("msg.docker_admin"), self.t("docker.update_done"))
+                if failed_names:
+                    messagebox.showerror(
+                        self.t("msg.docker_admin"),
+                        self.t("docker.update_done_with_error") + "\n" + ", ".join(failed_names[:8]),
+                    )
+                else:
+                    messagebox.showinfo(self.t("msg.docker_admin"), self.t("docker.update_done"))
 
             self.root.after(0, apply_done)
 
@@ -1842,7 +1850,10 @@ class MixinScriptsDockerMonitor:
     @staticmethod
     def _dash_fan_ssh_err(res: str) -> bool:
         low = (res or "").lower()
-        return "fehler bei ssh" in low or "permission denied" in low or ("fehler" in low and "ssh" in low)
+        return any(
+            s in low
+            for s in ("fehler bei ssh", "ssh failed", "timed out", "connection refused", "permission denied")
+        ) or ("fehler" in low and "ssh" in low)
 
     def _dash_fan_run_sudo_inner(
         self,
@@ -2009,7 +2020,6 @@ class MixinScriptsDockerMonitor:
             lines.append(f"F{i}_USE2={use2}")
         env_body = "\n".join(lines) + "\n"
         self.run_ssh_cmd("mkdir -p /volume1/scripts", True, update_status=False)
-        self._dash_fan_remove_curve_from_nas(update_cron=False)
         if not self.write_root_file(self.DASH_FAN_REMOTE_BOOT_ENV, env_body.rstrip()):
             return False
         if not self.write_root_file(self.DASH_FAN_REMOTE_BOOT_SH, self._dash_fan_boot_script_body().rstrip()):
@@ -2022,14 +2032,13 @@ class MixinScriptsDockerMonitor:
         except Exception:
             raw = ""
         low = (raw or "").lower()
-        if raw and "fehler bei ssh" not in low and len(raw.strip()) > 5:
+        if raw and not any(s in low for s in ("fehler bei ssh", "ssh failed", "timed out", "connection refused")) and len(raw.strip()) > 5:
             san = self._sanitize_stable_cron_text(raw) if hasattr(self, "_sanitize_stable_cron_text") else (raw or "")
             block_pat = re.compile(
                 rf"{re.escape(self.DASH_FAN_BOOT_BEGIN)}\s*\n.*?{re.escape(self.DASH_FAN_BOOT_END)}\s*\n?",
                 re.DOTALL,
             )
             san = block_pat.sub("", san).rstrip()
-            san = self._dash_fan_strip_cron_block(san, CURVE_CRON_BEGIN, CURVE_CRON_END)
             boot_line = f"@reboot root sleep 65 && /bin/bash {self.DASH_FAN_REMOTE_BOOT_SH}"
             new_cron = san + "\n\n" + self.DASH_FAN_BOOT_BEGIN + "\n" + boot_line + "\n" + self.DASH_FAN_BOOT_END + "\n"
             if self.write_root_file(cron_path, new_cron.strip() + "\n"):
@@ -2110,7 +2119,7 @@ class MixinScriptsDockerMonitor:
                 raw = self.run_ssh_cmd(f"cat {shlex.quote(cron_path)}", True, update_status=False)
             except Exception:
                 raw = ""
-            if raw and "fehler bei ssh" not in (raw or "").lower():
+            if raw and not self._dash_fan_ssh_err(raw):
                 new_cron = self._dash_fan_strip_cron_block(raw, CURVE_CRON_BEGIN, CURVE_CRON_END)
                 self._dash_fan_write_cron_file(new_cron)
         state_rm = " ".join(shlex.quote(p) for p in self._dash_fan_curve_state_paths())
@@ -2127,7 +2136,7 @@ class MixinScriptsDockerMonitor:
                 raw = self.run_ssh_cmd(f"cat {shlex.quote(cron_path)}", True, update_status=False)
             except Exception:
                 raw = ""
-            if raw and "fehler bei ssh" not in (raw or "").lower():
+            if raw and not self._dash_fan_ssh_err(raw):
                 new_cron = self._dash_fan_strip_cron_block(raw, self.DASH_FAN_BOOT_BEGIN, self.DASH_FAN_BOOT_END)
                 self._dash_fan_write_cron_file(new_cron)
         self.run_ssh_cmd(
@@ -2167,7 +2176,7 @@ class MixinScriptsDockerMonitor:
             raw = self.run_ssh_cmd(f"cat {shlex.quote(cron_path)}", True, update_status=False)
         except Exception:
             raw = ""
-        if not raw or "fehler bei ssh" in (raw or "").lower() or len((raw or "").strip()) < 5:
+        if not raw or self._dash_fan_ssh_err(raw) or len((raw or "").strip()) < 5:
             return False
 
         if not any_curve_enabled(curves, devices):
@@ -2609,7 +2618,7 @@ class MixinScriptsDockerMonitor:
             raw = self.run_ssh_cmd(f"cat {shlex.quote(cron_path)}", True, update_status=False)
         except Exception:
             raw = ""
-        if raw and "fehler bei ssh" not in (raw or "").lower():
+        if raw and not self._dash_fan_ssh_err(raw):
             new_cron = self._dash_fan_strip_cron_block(
                 self._dash_fan_strip_cron_block(raw, self.DASH_FAN_BOOT_BEGIN, self.DASH_FAN_BOOT_END),
                 CURVE_CRON_BEGIN,

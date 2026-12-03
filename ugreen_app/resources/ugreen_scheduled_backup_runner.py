@@ -26,6 +26,42 @@ _VOL_RE = re.compile(r"^/volume\d+$", re.I)
 ARCHIVE_VALIDATOR_SOURCE = None
 
 
+def _validate_backup_archive(path: str) -> None:
+    """Check the tar we just wrote. Symlinks and ':' names stay; traversal and special files do not."""
+    deadline = time.monotonic() + 6 * 3600
+    max_members = 2_000_000
+    with tarfile.open(path, "r:gz") as archive:
+        count = 0
+        for item in archive:
+            count += 1
+            if count > max_members:
+                raise ValueError("Backup entry count exceeds limit")
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Backup check exceeded its time limit")
+            name = str(item.name or "")
+            parts = [part for part in name.split("/") if part not in ("", ".")]
+            if name.startswith("/") or "\\" in name or any(part == ".." for part in name.split("/")) or not parts:
+                raise ValueError("Backup member path escapes the archive")
+            if item.issym() or item.isdir():
+                continue
+            if not item.isreg():
+                raise ValueError("Special TAR entries are not stored in this backup")
+            size = int(item.size or 0)
+            got = 0
+            content = archive.extractfile(item)
+            if content is None:
+                raise ValueError("Backup member missing payload")
+            with content:
+                while block := content.read(1024 * 1024):
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError("Backup check exceeded its time limit")
+                    got += len(block)
+                    if got > size:
+                        raise ValueError("Backup member exceeds declared size")
+            if got != size:
+                raise ValueError("Backup contains a truncated member")
+
+
 def _validate_restore_archive(path: str) -> None:
     """Validate index, actual payload lengths and compression trailer, without extracting."""
     if ARCHIVE_VALIDATOR_SOURCE is None:
@@ -386,10 +422,11 @@ def _run_tar(
         if after_ids != mount_ids:
             raise ValueError("A source or destination was remounted during the backup")
         _check_live_writers(selected)
-        _validate_restore_archive(partial)
+        _validate_backup_archive(partial)
         with open(partial, 'r+b') as archive:
             os.fsync(archive.fileno())
         os.replace(partial, dest_file)
+        os.chmod(dest_file, 0o644)
     except Exception as e:
         print(f"tar failed: {e}", flush=True)
         return False

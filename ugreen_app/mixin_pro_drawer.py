@@ -14,6 +14,7 @@ _PRO_ACCENT = "#d97706"
 _PRO_LICENSE_EMAIL = "ugna@posteo.de"
 _PRO_PAYPAL_URL = "https://paypal.me/UgADMINapp"
 _PRO_SPONSORS_URL = "https://github.com/sponsors/runlevel1977-del"
+_PRO_PICTURES_URL = "https://github.com/runlevel1977-del/UgreenNASAdmin-Pro"
 PRO_TAB_INDEX = 16
 
 
@@ -94,6 +95,13 @@ class MixinProDrawer:
             self._open_pro_features,
             _PRO_ACCENT,
             width_chars=22,
+        ).pack(side=tk.LEFT, padx=(0, 10))
+        create_rounded_button(
+            feature_row,
+            self.t("pro.drawer.btn_pictures"),
+            self._open_pro_pictures,
+            _PRO_ACCENT,
+            width_chars=22,
         ).pack(side=tk.LEFT)
 
         btn_row = tk.Frame(body, bg=self.color_surface)
@@ -139,6 +147,13 @@ class MixinProDrawer:
         opener = getattr(self, "_open_local_doc", None)
         if callable(opener):
             opener("pro_features.html")
+
+    def _open_pro_pictures(self) -> None:
+        """Öffnet die Screenshots im öffentlichen GitHub-Repository."""
+        try:
+            webbrowser.open(_PRO_PICTURES_URL, new=2)
+        except Exception:
+            pass
 
     def _open_pro_paypal(self) -> None:
         """Öffnet die PayPal-Spenden-Seite."""

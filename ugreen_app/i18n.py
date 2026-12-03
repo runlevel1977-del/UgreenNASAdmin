@@ -676,6 +676,7 @@ TRANSLATIONS_DE = _merge(
         "pro.drawer.btn_email": "✉ Lizenz anfragen (E-Mail)",
         "pro.drawer.btn_close": "Zurück",
         "pro.drawer.btn_features": "Was Pro kann",
+        "pro.drawer.btn_pictures": "Bilder auf GitHub",
         "tab.pro": "Get Pro",
         "pro.drawer.email_subject": "Ugreen NAS Admin Pro — Freischaltung",
         "pro.drawer.email_body": (
@@ -2011,6 +2012,7 @@ TRANSLATIONS_EN = _merge(
         "pro.drawer.btn_email": "✉ Request license (email)",
         "pro.drawer.btn_close": "Back",
         "pro.drawer.btn_features": "What Pro can do",
+        "pro.drawer.btn_pictures": "Pictures on GitHub",
         "tab.pro": "Get Pro",
         "pro.drawer.email_subject": "Ugreen NAS Admin Pro — activation",
         "pro.drawer.email_body": (

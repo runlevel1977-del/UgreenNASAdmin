@@ -22,8 +22,6 @@ from tools.artifact_inventory import native_inventory
 
 LOCK = Path("packaging/build-environment.lock.json")
 PINS = Path("packaging/requirements-build.lock.txt")
-# Handbook translation only. Not shipped. PYSEC-2022-252 has no fixed release.
-MAINTAINER_ONLY = {"deep-translator"}
 
 
 def sha256(path):
@@ -41,8 +39,6 @@ def environment(iscc):
         version = dist.version
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name) or not re.fullmatch(r"[a-zA-Z0-9.+!_-]+", version):
             raise ValueError("Unpinnable package metadata")
-        if name in MAINTAINER_ONLY:
-            continue
         if name in packages:
             raise ValueError("Duplicate installed distribution: " + name)
         if dist.read_text("direct_url.json"):

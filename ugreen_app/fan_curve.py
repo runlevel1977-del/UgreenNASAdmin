@@ -246,8 +246,8 @@ def build_apply_script_body() -> str:
         "calc_target() {\n"
         '  _sensor="$1"; _disk="$2"; _pts="$3"; _hyst="$4"; _state="$5"\n'
         '  if [ "$_sensor" = disk ]; then TC=$(read_temp_disk "$_disk"); else TC=$(read_temp_cpu); fi\n'
-        '  case "$TC" in ""|*[!0-9]*) echo ""; return ;; esac\n'
-        '  [ "$TC" -lt 1 ] && echo "" && return\n'
+        '  case "$TC" in ""|*[!0-9]*) echo 100; return ;; esac\n'
+        '  [ "$TC" -lt 1 ] && echo 100 && return\n'
         '  TARGET_PCT=$(curve_pct "$TC" "$_pts")\n'
         '  LAST_PCT=$(cat "$_state" 2>/dev/null | head -1)\n'
         '  case "$LAST_PCT" in ""|*[!0-9]*) LAST_PCT="" ;; esac\n'

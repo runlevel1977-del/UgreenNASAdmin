@@ -1,5 +1,37 @@
 # Changelog — Ugreen NAS Admin
 
+## 23.8.89 — 2026-12-03
+
+### Deutsch
+
+- **Bilder auf GitHub** neben **Was Pro kann** öffnet https://github.com/runlevel1977-del/UgreenNASAdmin-Pro mit den Pro-Screenshots.
+- Zeitplan: ein Jobname löscht keinen anderen Job mehr, nur weil der Name darin vorkommt. Schlägt das Lesen von `/etc/cron.d/papa_jobs` fehl, wird die Datei nicht mit dem Fehlertext überschrieben.
+- Upload abbrechen löscht die bereits hochgeladenen Dateien nicht. Ein Verbindungsabriss löscht die Zieldatei nicht vor dem nächsten Versuch.
+- „Auf NAS sichern“ mit leerer Liste schreibt nichts, solange der Plan nicht vom NAS geladen wurde.
+- Löschen im Explorer und chmod -R 777 gelten nur unter einem Volume, Home oder externen Laufwerk, nicht für die Wurzel selbst und nicht für Systemordner.
+- Der Telegram-Wächter hat den Speichern-Knopf. Die Schwellen landen in `telegram_notify.json`. Eine defekte oder gesperrte Verbindungsdatei wird nicht als leer überschrieben.
+- Geplante Sicherungen bleiben gültig, wenn das Archiv Symlinks oder Doppelpunkte im Namen enthält. Das fertige Archiv ist für den Admin lesbar (0644).
+- „In Editor laden“ speichert wieder in dieselbe Datei. Fehlertexte landen nicht als Dateiinhalt.
+- Eine feste Lüfterdrehzahl löscht nicht mehr die Kurven der anderen Lüfter. Fällt der Sensor aus, geht der Lüfter auf 100 %.
+- Docker-Deploy meldet keinen Erfolg, wenn `compose up` scheitert. Jeder Stack bekommt einen eigenen Projektnamen.
+- SSH-Timeouts und die Fenstergeometrie bleiben beim Speichern der Einstellungen erhalten. Passwörter anderer Zweit-NAS-Profile bleiben stehen.
+- Papierkorb-Pfad, IP-Sperre, Ein-/Ausschaltplan, Runlevel-Anzeige, Download-Namen und Skript-Schreiben: Fehlschläge werden nicht mehr als Erfolg behandelt.
+
+### English
+
+- **Pictures on GitHub**, next to **What Pro can do**, opens https://github.com/runlevel1977-del/UgreenNASAdmin-Pro, which holds the Pro screenshots.
+- A schedule no longer drops another job because its name contains the same text. A failed read of `/etc/cron.d/papa_jobs` is not written back.
+- Cancelling an upload keeps files already stored on the NAS. A dropped connection does not delete the target before the next attempt.
+- Saving an empty backup list does nothing until the current NAS plan has been loaded.
+- Explorer delete and chmod -R 777 only run under a volume, home or external drive, never on that root and never on system folders.
+- The Telegram watcher has a save button. Thresholds go into `telegram_notify.json`. A broken or locked connection file is not overwritten as empty.
+- Scheduled backups stay valid when the archive contains symlinks or colon names. The finished archive is readable by the admin account (0644).
+- Open in editor saves back to the same file. SSH error text is not stored as the file contents.
+- A fixed fan speed no longer removes the other fans' curves. If the sensor fails, that fan goes to 100 %.
+- Docker deploy does not report success when `compose up` fails. Each stack gets its own project name.
+- SSH timeouts and the window geometry survive a settings save. Passwords of the other second-NAS profiles stay.
+- Recycle-bin path, IP ban, power schedule, Runlevel list, download names and script writes no longer report success when the step failed.
+
 ## 23.8.87 — 2026-12-01
 
 ### Deutsch

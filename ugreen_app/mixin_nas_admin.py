@@ -859,6 +859,11 @@ class MixinNasAdmin:
             data = parse_power_schedule_load(out)
 
             def apply():
+                if not data.get("loaded"):
+                    self._nas_power_load_failed = True
+                    self._nas_admin_log(out)
+                    return
+                self._nas_power_load_failed = False
                 self._nas_power_sched_apply_ui(data)
                 self._nas_admin_log(out)
 
@@ -878,6 +883,12 @@ class MixinNasAdmin:
 
     def nas_admin_power_sched_apply(self) -> None:
         if not self._danger_gate():
+            return
+        if getattr(self, "_nas_power_load_failed", False):
+            messagebox.showwarning(
+                self.t("nas_admin.msg_invalid"),
+                "Der Plan konnte nicht geladen werden. Es wird nichts auf dem NAS geändert.",
+            )
             return
         collected = self._nas_power_sched_collect()
         if collected is None:
@@ -1680,7 +1691,8 @@ class MixinNasAdmin:
         qs = shlex.quote(share)
         cmd = (
             f"S={qs}; testparm -s 2>/dev/null | awk -v s=\"$S\" "
-            r"'BEGIN{in=0} /^\[/{gsub(/[][]/,\"\",$1); in=($1==s)} in && /^[[:space:]]*path[[:space:]]*=/ "
+            r"'BEGIN{inside=0} /^\[/{line=$0; sub(/^\[/,\"\",line); sub(/\][[:space:]]*$/,\"\",line); inside=(line==s)} "
+            r"inside && /^[[:space:]]*path[[:space:]]*=/ "
             r"{sub(/^[[:space:]]*path[[:space:]]*=[[:space:]]*/, \"\"); print; exit}'"
         )
         path = (self.run_ssh_cmd(cmd, True, update_status=False) or "").strip().splitlines()

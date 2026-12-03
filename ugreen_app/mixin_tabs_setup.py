@@ -1244,6 +1244,7 @@ class MixinTabsSetup:
 
         r6 = tk.Frame(tele, bg=self.color_surface)
         r6.pack(fill=tk.X, pady=(12, 4))
+        self._register_danger_rounded(self.create_modern_btn(r6, self.t("health.tg_save"), self.telegram_save_config, self.color_user)).pack(side=tk.LEFT, padx=4)
         self._register_danger_rounded(self.create_modern_btn(r6, self.t("health.tg_test"), self.telegram_send_test, self.color_btn_blue)).pack(side=tk.LEFT, padx=4)
         self._register_danger_rounded(self.create_modern_btn(r6, self.t("health.tg_check"), self.telegram_run_checks_manual, self.color_cron)).pack(side=tk.LEFT, padx=4)
         self.lbl_telegram_status = tk.Label(tele, text="", bg=self.color_surface, fg=self.color_text_muted, font=("Segoe UI", 9), anchor="w")
@@ -3052,6 +3053,15 @@ class MixinTabsSetup:
 
     def scheduled_backup_sync_to_nas(self):
         if not self._danger_gate():
+            return
+        if not getattr(self, "scheduled_backup_jobs", []) and getattr(self, "_scheduled_backup_loaded_cron", None) is None:
+            en = getattr(self, "ui_lang", "de") == "en"
+            messagebox.showwarning(
+                self.t("backup.sched.title"),
+                "Load the schedule from the NAS first. Nothing is written until then, so existing schedules stay."
+                if en else
+                "Bitte zuerst den Plan vom NAS laden. Ohne geladenen Plan wird nichts geschrieben, damit vorhandene Zeitpläne bleiben.",
+            )
             return
         if getattr(self, 'scheduled_backup_jobs', []) and not messagebox.askyesno(
                 self.t('backup.title'), self.t('backup.consistency_schedule_confirm')):

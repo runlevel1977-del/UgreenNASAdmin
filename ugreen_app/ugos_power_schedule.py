@@ -45,6 +45,7 @@ def parse_power_schedule_load(text: str) -> dict[str, Any]:
         "off": [""] * 7,
         "on": [""] * 7,
         "disk_sleep": "",
+        "loaded": False,
     }
     for line in (text or "").splitlines():
         s = line.strip()
@@ -53,6 +54,7 @@ def parse_power_schedule_load(text: str) -> dict[str, Any]:
         m = re.match(r"^ENABLE=(\S+)", s, re.I)
         if m:
             out["enable"] = str(m.group(1)).lower() in ("true", "1", "yes", "on")
+            out["loaded"] = True
             continue
         m = re.match(r"^OFF(\d)=(.*)$", s, re.I)
         if m:
@@ -123,7 +125,8 @@ def build_power_schedule_apply_shell(
             parts.append(f"crudini --del /etc/power.conf poweron schedule_{key} 2>/dev/null || true")
     ds = (disk_sleep or "").strip()
     if ds.isdigit():
-        parts.append(_crudini_set("disk", "internal_disk_sleep", ds))
+        for sec, key in _DISK_SLEEP_KEYS:
+            parts.append(_crudini_set(sec, key, ds))
     parts.append("if [ -x /usr/sbin/OffSched ]; then /usr/sbin/OffSched 2>&1; else echo 'OffSched nicht gefunden'; fi")
     parts.append("if [ -x /usr/sbin/OnSched ]; then /usr/sbin/OnSched 2>&1; else echo 'OnSched nicht gefunden'; fi")
     parts.append("echo '---'; crudini --get /etc/power.conf power enable_scheduled_power 2>/dev/null || true")
