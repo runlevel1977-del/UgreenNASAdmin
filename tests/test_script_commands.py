@@ -3,6 +3,7 @@ from pathlib import Path
 import base64
 import re
 import shlex
+from types import SimpleNamespace
 import shutil
 import subprocess
 import unittest
@@ -41,6 +42,10 @@ class Harness(MixinEditorCron, MixinExplorer):
         self.root = Mock()
         self.refresh_docker_list = Mock()
         self.t = lambda key, **kwargs: key
+
+    def run_ssh_cmd_ex(self, cmd, use_sudo=False, **_kwargs):
+        self.run_ssh_cmd(cmd, use_sudo)
+        return SimpleNamespace(ok=True, output="")
 
 
 class ScriptCommandTests(unittest.TestCase):
