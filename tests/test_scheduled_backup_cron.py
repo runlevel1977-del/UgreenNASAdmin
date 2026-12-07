@@ -66,6 +66,7 @@ class ScheduledBackupCronTests(unittest.TestCase):
         ui._backup_pick_target_volume = lambda volumes: "/volume1"
         ui._backup_paths_from_settings = lambda: ("/volume1/scripts", "/volume1/docker")
         ui.scheduled_backup_jobs = jobs
+        ui._scheduled_backup_loaded_cron = ""
         ui._sanitize_stable_cron_text = lambda text: text
         ui.root = SimpleNamespace(after=lambda delay, callback: callback())
         ui.write_root_file = Mock(return_value=True)
@@ -108,6 +109,7 @@ class ScheduledBackupCronTests(unittest.TestCase):
 
     def test_valid_sync_preserves_other_jobs_and_uses_checked_writer(self):
         ui = self.ui([job()])
+        ui._scheduled_backup_loaded_cron = "0 2 * * * root /trusted/other-job\n"
         ui.run_ssh_cmd_ex.side_effect = [
             SimpleNamespace(ok=True, output="0 2 * * * root /trusted/other-job\n"),
             SimpleNamespace(ok=True, output=""),

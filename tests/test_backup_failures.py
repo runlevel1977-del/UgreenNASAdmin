@@ -57,7 +57,7 @@ class BackupFailureTests(unittest.TestCase):
         return directory, originals
 
     def test_scheduled_tar_failures_preserve_every_old_archive(self):
-        for code, error, write in ((1, None, True), (2, None, True), (0, OSError("disk full"), True),
+        for code, error, write in ((2, None, True), (0, OSError("disk full"), True),
                                    (0, subprocess.TimeoutExpired("tar", 10), True), (0, None, False)):
             with self.subTest(code=code, error=error, write=write), tempfile.TemporaryDirectory() as base:
                 directory, old = self.seed_archives(base)
@@ -65,6 +65,17 @@ class BackupFailureTests(unittest.TestCase):
                 self.assertFalse(ok)
                 self.assertNotIn("__UG_BACKUP_FILE__", text)
                 self.assertEqual({p.name: p.read_bytes() for p in directory.iterdir()}, old)
+
+    def test_tar_exit_1_keeps_a_valid_archive_and_every_old_file(self):
+        with tempfile.TemporaryDirectory() as base:
+            directory, old = self.seed_archives(base)
+            ok, text = self.run_scheduled(base, 1, None, True)
+            self.assertTrue(ok)
+            self.assertIn("__UG_BACKUP_FILE__", text)
+            files = {p.name: p.read_bytes() for p in directory.iterdir()}
+            for name, data in old.items():
+                self.assertEqual(files[name], data)
+            self.assertEqual(len(files), len(old) + 1)
 
     def test_success_publishes_without_deleting_existing_archives(self):
         with tempfile.TemporaryDirectory() as base:

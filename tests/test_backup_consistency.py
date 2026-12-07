@@ -72,6 +72,7 @@ class BackupConsistencyTests(unittest.TestCase):
 
     def test_declining_manual_or_scheduled_consistency_starts_no_work(self):
         ui=MixinTabsSetup(); ui._danger_gate=lambda:True; ui.t=lambda key:key; ui.scheduled_backup_jobs=[{}]
+        ui._scheduled_backup_loaded_cron = ""
         with patch('ugreen_app.mixin_tabs_setup.messagebox.askyesno',return_value=False), \
              patch('ugreen_app.mixin_tabs_setup.threading.Thread') as worker:
             ui._backup_run_async(title_key='test',tag='test',sources=['/volume1'])
