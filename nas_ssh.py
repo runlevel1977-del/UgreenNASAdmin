@@ -8,6 +8,7 @@ import hashlib
 import io
 import os
 import posixpath
+import stat
 import re
 import shlex
 import threading
@@ -132,7 +133,9 @@ class SSHOutputLimitError(ValueError):
     """A short SSH command must not exhaust desktop memory."""
 
 
-def _read_stdout_stderr_with_timeout(stdout, stderr, *, deadline: float | None, max_bytes=8*1024*1024) -> tuple[str, str]:
+def _read_stdout_stderr_with_timeout(
+    stdout, stderr, *, deadline: float | None, max_bytes=8*1024*1024, keep_tail: bool = False
+) -> tuple[str, str]:
     ch = stdout.channel
     if not isinstance(max_bytes, int) or max_bytes <= 0:
         raise ValueError("Positive SSH output limit required")
@@ -143,11 +146,17 @@ def _read_stdout_stderr_with_timeout(stdout, stderr, *, deadline: float | None, 
     def receive(reader, chunks):
         nonlocal total
         chunk = reader(min(65536, max_bytes - total + 1))
+        chunks.append(chunk)
         total += len(chunk)
         if total > max_bytes:
-            ch.close()
-            raise SSHOutputLimitError(f"SSH output exceeded {max_bytes} bytes; command channel closed")
-        chunks.append(chunk)
+            if not keep_tail:
+                ch.close()
+                raise SSHOutputLimitError(f"SSH output exceeded {max_bytes} bytes; command channel closed")
+            while total > max_bytes and len(chunks) > 1:
+                total -= len(chunks.pop(0))
+            if total > max_bytes and chunks:
+                chunks[0] = chunks[0][-max_bytes:]
+                total = len(chunks[0])
 
     while True:
         if deadline is not None and time.monotonic() > deadline:
@@ -291,6 +300,7 @@ class SSHManager:
         status_failed: Optional[str] = None,
         error_message_fmt: Optional[str] = None,
         timeout_message: Optional[str] = None,
+        keep_tail: bool = False,
     ) -> SSHRunResult:
         """Führt Befehl aus; liefert Exit-Code. command_timeout: Sekunden, 0/None = unbegrenzt."""
         ok_msg = status_connected or "SSH verbunden"
@@ -329,7 +339,9 @@ class SSHManager:
                     except Exception:
                         pass
                 try:
-                    decoded_out, decoded_err = _read_stdout_stderr_with_timeout(stdout, stderr, deadline=deadline)
+                    decoded_out, decoded_err = _read_stdout_stderr_with_timeout(
+                        stdout, stderr, deadline=deadline, keep_tail=keep_tail
+                    )
                 except SSHOutputLimitError as exc:
                     return SSHRunResult(output=str(exc), exit_code=-1, ok=False)
                 except TimeoutError:
@@ -472,11 +484,12 @@ class SSHManager:
             except Exception:
                 _unlink_quiet(tmp_path)
                 raise
+            if not os.path.isfile(tmp_path) or os.path.getsize(tmp_path) <= 0:
+                _unlink_quiet(tmp_path)
+                raise RuntimeError("Downloaded file is empty (remote path inaccessible via exec?).")
             if os.path.isfile(lp):
                 os.unlink(lp)
             os.replace(tmp_path, lp)
-            if os.path.getsize(lp) <= 0:
-                raise RuntimeError("Downloaded file is empty (remote path inaccessible via exec?).")
 
     def _remote_home_for_sftp(self, login_user: str) -> str:
         """HOME per SSH (ohne sudo). Fallback /home/<user> bzw. /root — für SFTP-Chroots ohne /tmp."""
@@ -703,6 +716,7 @@ class SSHManager:
         ssh_use_key: bool = False,
         ssh_key_path: str = "",
         ssh_key_passphrase: str = "",
+        chmod_mode: str | None = None,
     ) -> tuple[bool, str]:
         """Schreibt per SFTP direkt (ohne sudo), wenn der Nutzer Schreibrechte hat."""
         rp = remote_path.strip()
@@ -724,21 +738,36 @@ class SSHManager:
                         sftp.remove(tmp)
                     except Exception:
                         pass
+                    keep_mode = None
+                    try:
+                        keep_mode = stat.S_IMODE(sftp.stat(rp).st_mode)
+                    except OSError:
+                        keep_mode = None
                     f = sftp.file(tmp, "wb")
                     f.write(local_bytes)
                     f.flush()
+                    if keep_mode is not None:
+                        f.chmod(keep_mode)
+                    elif chmod_mode and re.fullmatch(r"0?[0-7]{3}", chmod_mode):
+                        f.chmod(int(chmod_mode, 8))
                     f.close()
+                    renamed = False
+                    rename_err = "rename failed"
                     try:
                         sftp.posix_rename(tmp, rp)
+                        renamed = True
                     except Exception:
                         try:
                             sftp.rename(tmp, rp)
+                            renamed = True
+                        except Exception as rename_exc:
+                            rename_err = str(rename_exc)
+                    if not renamed:
+                        try:
+                            sftp.remove(tmp)
                         except Exception:
-                            try:
-                                sftp.remove(rp)
-                            except Exception:
-                                pass
-                            sftp.rename(tmp, rp)
+                            pass
+                        return False, rename_err
                 finally:
                     try:
                         sftp.close()

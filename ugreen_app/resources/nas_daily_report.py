@@ -166,10 +166,10 @@ def _parse_raid_summary(cfg: dict[str, Any], mdstat: str) -> str:
                 status = lines[i + 1]
             label = f"{name} {state}"
             if status:
-                if "UU" in status or status == "[UU]":
-                    label += " ✅"
-                elif "_" in status or "U_" in status or status.count("U") < status.count("["):
+                if "_" in status:
                     label += " ⚠️"
+                elif set(status.strip("[] ")) <= {"U"} and "U" in status:
+                    label += " ✅"
             chunks.append(label.strip())
             i += 2
             continue

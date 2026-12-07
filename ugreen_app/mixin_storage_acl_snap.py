@@ -1360,8 +1360,12 @@ class MixinStorageAclSnap:
             "-" * 40,
             "",
         ]
-        with open(target, "w", encoding="utf-8") as f:
-            f.write("\n".join(header))
-            f.write(content + "\n")
+        try:
+            with open(target, "w", encoding="utf-8") as f:
+                f.write("\n".join(header))
+                f.write(content + "\n")
+        except OSError as exc:
+            messagebox.showerror(self.t("msg.health_snapshot"), str(exc))
+            return
         self.set_status("Health-Bericht gespeichert")
         messagebox.showinfo(self.t("msg.health_snapshot"), self.t("msg.health_saved_path", path=target))

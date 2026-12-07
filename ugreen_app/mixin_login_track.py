@@ -261,6 +261,7 @@ class MixinLoginTrack:
         self._login_track_seen_lines = set()
         self._login_track_needs_baseline = True
         self._login_track_diag_lines = []
+        self._login_track_gen = int(getattr(self, "_login_track_gen", 0) or 0) + 1
 
     def _login_track_cancel_live_job(self) -> None:
         job = getattr(self, "_login_track_live_job", None)
@@ -333,7 +334,6 @@ class MixinLoginTrack:
             if key in self._login_track_seen_lines:
                 continue
             if self._login_track_hide_pings_enabled() and is_login_track_noise_event(ev):
-                self._login_track_seen_lines.add(key)
                 continue
             if live_only and since > 0 and not is_login_track_live_event(ev, since_epoch=since):
                 self._login_track_seen_lines.add(key)
@@ -366,6 +366,7 @@ class MixinLoginTrack:
             return
 
         self._login_track_busy = True
+        generation = int(getattr(self, "_login_track_gen", 0) or 0)
         host = ""
         try:
             host = str(self.entry_ip.get() or "").strip()
@@ -375,22 +376,25 @@ class MixinLoginTrack:
 
         def work():
             err = ""
+            raw = ""
             try:
                 raw = self.run_ssh_cmd(remote_collect_shell_live(), True, update_status=False) or ""
-                poll_stats: dict[str, int] = {}
                 if not collect_has_payload(raw):
                     err = raw.strip()[:2000]
-                else:
-                    poll_stats = self._login_track_append_delta(raw)
-                self._login_track_diag_lines = self._login_track_diag_from_raw(raw, poll_stats=poll_stats)
             except Exception as ex:
                 err = str(ex)
 
             def done():
                 self._login_track_busy = False
+                if generation != int(getattr(self, "_login_track_gen", 0) or 0):
+                    if getattr(self, "_login_track_watch_active", False):
+                        self._login_track_schedule_live_poll()
+                    return
+                if not err and collect_has_payload(raw):
+                    poll_stats = self._login_track_append_delta(raw)
+                    self._login_track_diag_lines = self._login_track_diag_from_raw(raw, poll_stats=poll_stats)
                 self._login_track_host = host
-                if err:
-                    self._login_track_errors = err
+                self._login_track_errors = err if err else ""
                 self.set_status(self.t("status.ready"))
                 self._login_track_render()
                 if getattr(self, "_login_track_watch_active", False):
@@ -598,6 +602,8 @@ class MixinLoginTrack:
 
     def login_track_on_tab_enter(self) -> None:
         if getattr(self, "_login_track_busy", False):
+            if self._login_track_live_enabled():
+                self._login_track_schedule_live_poll()
             return
         if self._login_track_live_enabled():
             if not getattr(self, "_login_track_watch_active", False):

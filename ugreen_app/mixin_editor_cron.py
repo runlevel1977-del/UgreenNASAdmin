@@ -91,11 +91,13 @@ class MixinEditorCron:
 
     def sync_scheduler(self, script_name):
         self.lbl_target_script.config(text=f"Ziel-Skript: {script_name}", fg=self.color_user)
-        res = self._sanitize_stable_cron_text(self.run_ssh_cmd(f"cat {self.stable_cron_path}", True))
+        res = self._read_stable_cron_raw()
         found = False
-        
+        if res is None:
+            return
+
         for line in res.splitlines():
-            if script_name in line and not line.strip().startswith("#"):
+            if self._cron_line_mentions_script(line, script_name) and not line.strip().startswith("#"):
                 p = line.split()
                 if len(p) >= 5:
                     for i, k in enumerate(["Minute", "Stunde", "Tag", "Monat", "Wochentag"]):
@@ -198,17 +200,63 @@ class MixinEditorCron:
             self.log(f"💾 Gespeichert: {fn}")
             self.refresh_script_list()
 
+    def _read_stable_cron_raw(self) -> str | None:
+        """Cron-Datei lesen. None heißt SSH-Fehler — der Text darf nie als neue Datei gelten."""
+        path = shlex.quote(
+            str(getattr(self, "stable_cron_path", "/etc/cron.d/papa_jobs") or "/etc/cron.d/papa_jobs")
+        )
+        result = self.run_ssh_cmd_ex(
+            f"if [ -f {path} ]; then /bin/cat -- {path}; else printf ''; fi",
+            True,
+            update_status=False,
+        )
+        if not getattr(result, "ok", False):
+            return None
+        text = result.output or ""
+        if hasattr(self, "_sanitize_stable_cron_text"):
+            text = self._sanitize_stable_cron_text(text)
+        return text
+
+    @staticmethod
+    def _cron_line_mentions_script(line: str, script_name: str) -> bool:
+        """Dateiname nur als eigenes Wort, damit test.sh nicht in mytest.sh trifft."""
+        name = (script_name or "").strip()
+        if not name:
+            return False
+        return re.search(
+            r"(^|[^A-Za-z0-9_.-])" + re.escape(name) + r"([^A-Za-z0-9_.-]|$)",
+            line or "",
+        ) is not None
+
+    def _remote_file_mode(self, target_path: str) -> str:
+        """Bestehendes Recht behalten. Neue Dateien: 600 für Punktdateien, sonst 644."""
+        path = (target_path or "").strip()
+        quoted = shlex.quote(path)
+        result = self.run_ssh_cmd_ex(f"stat -c %a -- {quoted}", True, update_status=False)
+        if getattr(result, "ok", False):
+            mode = (result.output or "").strip()
+            if re.fullmatch(r"[0-7]{3,4}", mode):
+                return mode[-3:]
+        base = posixpath.basename(path)
+        if base.startswith("."):
+            return "600"
+        return "644"
+
     def write_root_file(self, target_path, content):
         if not self._danger_gate():
             return False
         data = (content + "\n").encode("utf-8")
+        mode = self._remote_file_mode(target_path)
+        cron_path = str(getattr(self, "stable_cron_path", "") or "").strip()
+        if cron_path and target_path.strip() == cron_path and "://" in content and "@" in content:
+            mode = "600"
         ok, err = self._ssh_mgr.write_remote_file_sudo(
             self.entry_ip.get(),
             self.entry_user.get(),
             self._get_effective_ssh_password(),
             data,
             target_path.strip(),
-            chmod_mode="644",
+            chmod_mode=mode,
             **self._ssh_auth_payload(),
         )
         if not ok:

@@ -259,25 +259,52 @@ def normalize_nas_tree_path(path: str) -> str:
 
 
 def looks_like_ssh_error_output(text: str) -> bool:
-    """True if text looks like our SSHManager connection error (DE/EN)."""
+    """True if text looks like an SSH or timeout failure in German or English."""
     if not text:
         return False
     lo = text.lower()
-    return "fehler bei ssh" in lo or "ssh connection error" in lo
+    markers = (
+        "fehler bei ssh",
+        "ssh connection error",
+        "ssh failed",
+        "ssh-befehl abgebrochen",
+        "ssh command aborted",
+        "timed out",
+        "connection refused",
+        "connection reset",
+        "connection aborted",
+        "no route to host",
+        "network is unreachable",
+        "authentication failed",
+        "error reading ssh protocol",
+        "banner exchange",
+        "not connected",
+    )
+    return any(marker in lo for marker in markers)
 
 
 def explorer_sanitize_ls_line(line: str) -> str:
-    s = (line or "").strip()
-    if not s:
+    s = (line or "").rstrip("\r\n")
+    probe = s.strip()
+    if not probe:
         return ""
-    lo = s.lower()
-    if lo.startswith("fehler bei ssh") or "ssh connection error" in lo:
+    lo = probe.lower()
+    if looks_like_ssh_error_output(probe):
         return ""
     if "[sudo]" in lo or "password for" in lo:
         return ""
     if lo.startswith("ls:") or "cannot access" in lo:
         return ""
-    return s
+    return s.lstrip()
+
+
+def _explorer_unquote_ls_name(name: str) -> str:
+    """ls -Q setzt den Namen in Anführungszeichen, damit Leerzeichen erhalten bleiben."""
+    text = name or ""
+    if len(text) >= 2 and text.startswith('"') and text.endswith('"'):
+        inner = text[1:-1]
+        return inner.replace('\\"', '"').replace("\\\\", "\\")
+    return text
 
 
 def explorer_parse_ls_long_line(line: str):
@@ -289,11 +316,11 @@ def explorer_parse_ls_long_line(line: str):
         return None
     perm = parts[0]
     size_raw = parts[4]
-    name = parts[8]
+    name = _explorer_unquote_ls_name(parts[8])
     if " -> " in name:
         name = name.split(" -> ", 1)[0]
     is_dir = perm.startswith("d") or name.endswith("/")
-    clean_name = name.rstrip("/")
+    clean_name = name[:-1] if name.endswith("/") else name
     try:
         size_b = int(size_raw)
     except Exception:

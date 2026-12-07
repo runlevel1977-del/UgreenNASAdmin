@@ -177,7 +177,10 @@ def _pool_list(pools_block: dict | None) -> list[dict[str, Any]]:
                     volume_items.append(_parse_volume_item(v))
         pool_alloc = False
         if used_pct is not None and used_pct >= 99.0 and volume_items:
-            if any((v.get("used_pct") or 100) < 95 for v in volume_items):
+            if any(
+                v.get("used_pct") is not None and float(v.get("used_pct")) < 95
+                for v in volume_items
+            ):
                 pool_alloc = True
         out.append(
             {
@@ -370,7 +373,7 @@ def _enrich_volume_usage_from_pools(
     meaningful = [
         v
         for v in volume_usage
-        if isinstance(v, dict) and (v.get("used_pct") or 0) > 0 and not _is_overview_name(v.get("name"))
+        if isinstance(v, dict) and v.get("used_pct") is not None and not _is_overview_name(v.get("name"))
     ]
     if meaningful:
         return volume_usage
@@ -509,7 +512,6 @@ def _meaningful_volume_usage(rows: list[dict[str, Any]]) -> list[dict[str, Any]]
         if isinstance(v, dict)
         and not _is_overview_name(v.get("name"))
         and v.get("used_pct") is not None
-        and float(v.get("used_pct") or 0) > 0
     ]
 
 
@@ -980,6 +982,8 @@ def format_dashboard_ugos_extra(snap: dict[str, Any], labels: dict[str, str]) ->
         lines.append(labels.get("fan_line", "Fan API: {rpm} RPM").format(rpm=fan_api))
     for ni in snap.get("ugos_net_ifaces") or []:
         if not isinstance(ni, dict) or _is_overview_name(ni.get("name")):
+            continue
+        if ni.get("connected") is False:
             continue
         speed = ni.get("speed_mbps")
         if speed is not None and int(speed) < 100:

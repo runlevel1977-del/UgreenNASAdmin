@@ -334,6 +334,7 @@ class MixinRunlevelApps:
         ]
         if not missing:
             return
+        self._runlevel_conn_snap = self._runlevel_conn_snapshot()
 
         def worker() -> None:
             icons = self._fetch_runlevel_icons_ssh(missing)
@@ -341,13 +342,13 @@ class MixinRunlevelApps:
                 return
 
             def patch() -> None:
+                cache = dict(getattr(self, "_runlevel_apps_icon_cache", {}) or {})
+                cache.update(icons)
+                self._runlevel_apps_icon_cache = cache
                 if token != self._runlevel_apps_refresh_token:
                     return
                 if not getattr(self, "_runlevel_apps_tab_active", False):
                     return
-                cache = dict(getattr(self, "_runlevel_apps_icon_cache", {}) or {})
-                cache.update(icons)
-                self._runlevel_apps_icon_cache = cache
                 for row in rows:
                     if row.app_id not in icons:
                         continue
@@ -366,12 +367,26 @@ class MixinRunlevelApps:
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def _runlevel_ssh_run(self, cmd: str, *, timeout: int = 35) -> nas_ssh.SSHRunResult:
+    def _runlevel_conn_snapshot(self) -> tuple:
+        """Connection fields for a worker. Call this on the UI thread."""
         auth = self._ssh_auth_payload()
-        return self._runlevel_ssh.run_ex(
+        return (
             self.entry_ip.get(),
             self.entry_user.get(),
             self._get_effective_ssh_password(),
+            auth,
+        )
+
+    def _runlevel_ssh_run(self, cmd: str, *, timeout: int = 35) -> nas_ssh.SSHRunResult:
+        snap = getattr(self, "_runlevel_conn_snap", None)
+        if isinstance(snap, tuple) and len(snap) == 4:
+            host, user, password, auth = snap
+        else:
+            host, user, password, auth = self._runlevel_conn_snapshot()
+        return self._runlevel_ssh.run_ex(
+            host,
+            user,
+            password,
             cmd,
             ssh_port=auth["ssh_port"],
             ssh_use_key=auth["ssh_use_key"],
@@ -468,6 +483,7 @@ class MixinRunlevelApps:
             self.runlevel_apps_status.config(
                 text=self.t("runlevel_apps.loading_full" if use_full else "runlevel_apps.loading")
             )
+        self._runlevel_conn_snap = self._runlevel_conn_snapshot()
 
         def worker() -> None:
             if not getattr(self, "_runlevel_apps_alive", True):
@@ -606,6 +622,7 @@ class MixinRunlevelApps:
                 text=self.t("runlevel_apps.action_busy", action=label),
                 fg=self.color_text_muted,
             )
+        self._runlevel_conn_snap = self._runlevel_conn_snapshot()
 
         def worker() -> None:
             msg = ""
@@ -746,8 +763,7 @@ class MixinRunlevelApps:
             child.destroy()
         self._runlevel_apps_tile_widgets = {}
         self._runlevel_apps_grid = None
-        if not quiet:
-            self._runlevel_apps_photo_refs = []
+        self._runlevel_apps_photo_refs = []
         self._runlevel_apps_rows_cache = list(rows)
         self._runlevel_apps_row_sigs = sigs
 

@@ -861,9 +861,11 @@ class MixinNasAdmin:
             def apply():
                 if not data.get("loaded"):
                     self._nas_power_load_failed = True
+                    self._nas_power_loaded = False
                     self._nas_admin_log(out)
                     return
                 self._nas_power_load_failed = False
+                self._nas_power_loaded = True
                 self._nas_power_sched_apply_ui(data)
                 self._nas_admin_log(out)
 
@@ -884,10 +886,10 @@ class MixinNasAdmin:
     def nas_admin_power_sched_apply(self) -> None:
         if not self._danger_gate():
             return
-        if getattr(self, "_nas_power_load_failed", False):
+        if not getattr(self, "_nas_power_loaded", False) or getattr(self, "_nas_power_load_failed", False):
             messagebox.showwarning(
                 self.t("nas_admin.msg_invalid"),
-                "Der Plan konnte nicht geladen werden. Es wird nichts auf dem NAS geändert.",
+                "Bitte zuerst den Plan vom NAS laden. Ohne geladenen Plan wird nichts geändert.",
             )
             return
         collected = self._nas_power_sched_collect()
@@ -1658,7 +1660,7 @@ class MixinNasAdmin:
         if previous is None:
             self._nas_admin_log("Read earlyoom configuration before editing and saving.")
             return
-        content = self.txt_nas_earlyoom.get("1.0", tk.END)
+        content = self.txt_nas_earlyoom.get("1.0", "end-1c")
         if not messagebox.askyesno(self.t("nas_admin.confirm_earlyoom_t"), self.t("nas_admin.confirm_earlyoom_b")):
             return
         def work():

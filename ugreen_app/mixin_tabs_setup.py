@@ -1081,7 +1081,7 @@ class MixinTabsSetup:
             cb.bind("<<ComboboxSelected>>", lambda e: self.schedule_update_human_text())
             cb.bind("<KeyRelease>", lambda e: self.schedule_update_human_text())
             self.cron_fields[field_key] = cb
-            self._register_danger_ttk_combobox(cb, "readonly")
+            self._register_danger_ttk_combobox(cb, "normal")
 
         self.var_first_week = tk.BooleanVar()
         chk = tk.Checkbutton(mid, text=self.t("sched.first_week"), variable=self.var_first_week, bg=self.color_surface, fg=self.color_text, selectcolor=self.color_surface, activebackground=self.color_surface, activeforeground=self.color_text, font=('Segoe UI', 10), cursor="hand2", command=self.schedule_update_human_text, wraplength=self.drawer_width - 80, justify=tk.LEFT, anchor="w")
@@ -1478,6 +1478,7 @@ class MixinTabsSetup:
         inner = tk.Frame(card_inner, bg=self.color_surface, padx=16, pady=14)
         inner.pack(fill=tk.BOTH, expand=True)
         self.scheduled_backup_jobs: list[dict] = []
+        self._scheduled_backup_loaded_cron = None
 
         tk.Label(
             inner,
@@ -1844,7 +1845,7 @@ class MixinTabsSetup:
             cb.bind("<<ComboboxSelected>>", lambda _e: self._scheduled_backup_sb_human_delayed())
             cb.bind("<KeyRelease>", lambda _e: self._scheduled_backup_sb_human_delayed())
             cb.pack(side=tk.RIGHT, fill=tk.X, expand=True)
-            self._register_danger_ttk_combobox(cb, "readonly")
+            self._register_danger_ttk_combobox(cb, "normal")
             self.sb_cron_fields[field_key] = cb
         self.lbl_scheduled_backup_cron_human = tk.Label(
             cr_right,
@@ -2568,7 +2569,8 @@ class MixinTabsSetup:
                 users = self._backup_collect_users(volumes)
                 nas_profiles = self._backup_collect_second_nas_profiles()
             except Exception as e:
-                self.root.after(0, lambda: self._backup_log(self.t("backup.refresh_failed", err=str(e))))
+                err = str(e)
+                self.root.after(0, lambda err=err: self._backup_log(self.t("backup.refresh_failed", err=err)))
                 return
             try:
                 usb_candidates = self._backup_collect_usb_via_ssh()
@@ -2728,39 +2730,59 @@ class MixinTabsSetup:
 
     def backup_user_data(self):
         sel = str(getattr(self, "var_backup_user", tk.StringVar(value="*")).get() or "*").strip() or "*"
-        vols = [v for v in self._backup_collect_volumes() if re.match(r"^/volume[0-9]+$", str(v).strip(), flags=re.I)]
-        homes_bases = ["/home"] + [f"{v}/homes" for v in sorted(set(vols), key=lambda x: int(re.sub(r"\D+", "", x) or "0"))]
-        if sel == "*":
-            src = homes_bases
-            tag = "user_data_all"
-        else:
-            src = [f"{base}/{sel}" for base in homes_bases]
-            tag = f"user_data_{re.sub(r'[^a-zA-Z0-9_-]+', '_', sel)}"
-        self._backup_run_async(
-            title_key="backup.run_user_data",
-            tag=tag,
-            sources=src,
-        )
+
+        def work() -> None:
+            try:
+                vols = [v for v in self._backup_collect_volumes() if re.match(r"^/volume[0-9]+$", str(v).strip(), flags=re.I)]
+            except Exception as exc:
+                self.root.after(0, lambda detail=str(exc): self._backup_log(self.t("backup.failed", err=detail)))
+                return
+            homes_bases = ["/home"] + [f"{v}/homes" for v in sorted(set(vols), key=lambda x: int(re.sub(r"\D+", "", x) or "0"))]
+            if sel == "*":
+                src = homes_bases
+                tag = "user_data_all"
+            else:
+                src = [f"{base}/{sel}" for base in homes_bases]
+                tag = f"user_data_{re.sub(r'[^a-zA-Z0-9_-]+', '_', sel)}"
+
+            def start() -> None:
+                self._backup_run_async(title_key="backup.run_user_data", tag=tag, sources=src)
+
+            self.root.after(0, start)
+
+        threading.Thread(target=work, daemon=True).start()
 
     def backup_all_data(self):
-        volumes = self._backup_collect_volumes()
         mode = str(getattr(self, "var_backup_volume_scope", tk.StringVar(value="all")).get() or "all")
-        if mode == "single":
-            pick = str(getattr(self, "var_backup_volume", tk.StringVar(value="")).get() or "").strip()
-            src_vols = [pick] if pick in volumes else []
-        else:
-            src_vols = volumes
-        src_vols = self._backup_unique_ordered_paths(src_vols)
-        if not src_vols:
-            self._backup_log(self.t("backup.no_volume"), reset=True)
-            return
-        excludes = self._backup_exclude_globs_for_volumes(src_vols)
-        self._backup_run_async(
-            title_key="backup.run_all_data",
-            tag=("all_data_all_volumes" if mode != "single" else "all_data_single_volume"),
-            sources=src_vols,
-            exclude_globs=excludes,
-        )
+        pick = str(getattr(self, "var_backup_volume", tk.StringVar(value="")).get() or "").strip()
+
+        def work() -> None:
+            try:
+                volumes = self._backup_collect_volumes()
+            except Exception as exc:
+                self.root.after(0, lambda detail=str(exc): self._backup_log(self.t("backup.failed", err=detail)))
+                return
+
+            def start() -> None:
+                if mode == "single":
+                    src_vols = [pick] if pick in volumes else []
+                else:
+                    src_vols = volumes
+                src_vols_local = self._backup_unique_ordered_paths(src_vols)
+                if not src_vols_local:
+                    self._backup_log(self.t("backup.no_volume"), reset=True)
+                    return
+                excludes = self._backup_exclude_globs_for_volumes(src_vols_local)
+                self._backup_run_async(
+                    title_key="backup.run_all_data",
+                    tag=("all_data_all_volumes" if mode != "single" else "all_data_single_volume"),
+                    sources=src_vols_local,
+                    exclude_globs=excludes,
+                )
+
+            self.root.after(0, start)
+
+        threading.Thread(target=work, daemon=True).start()
 
     # --- Geplante Backups auf der NAS (JSON + /etc/cron.d/papa_jobs) -----------------
 
@@ -2946,31 +2968,48 @@ class MixinTabsSetup:
             return
 
         jid = uuid.uuid4().hex[:14]
-        vols_ss = []
-        scripts_dir = "/volume1/scripts"
-        docker_dir = "/volume1/docker"
-        tgt = "/volume1"
-        try:
-            vols_ss = self._backup_collect_volumes()
-            tgt = self._backup_pick_target_volume(vols_ss)
-            scripts_dir, docker_dir = self._backup_paths_from_settings()
-        except Exception:
-            pass
-
-        scripts_dir = str(scripts_dir or "").rstrip("/") or "/volume1/scripts"
-        docker_dir = str(docker_dir or "").rstrip("/") or "/volume1/docker"
         user_sel = str(getattr(self, "var_backup_user", tk.StringVar(value="*")).get() or "*").strip() or "*"
         v_scope = str(getattr(self, "var_backup_volume_scope", tk.StringVar(value="all")).get() or "all").strip() or "all"
         v_pick = str(getattr(self, "var_backup_volume", tk.StringVar(value="")).get() or "").strip()
+        first_week = bool(
+            getattr(self, "var_sb_sched_first_week", None) is not None and self.var_sb_sched_first_week.get()
+        )
+
+        def work() -> None:
+            vols_ss: list = []
+            scripts_dir = "/volume1/scripts"
+            docker_dir = "/volume1/docker"
+            tgt = "/volume1"
+            try:
+                vols_ss = self._backup_collect_volumes()
+                tgt = self._backup_pick_target_volume(vols_ss)
+                scripts_dir, docker_dir = self._backup_paths_from_settings()
+            except Exception:
+                pass
+
+            def finish() -> None:
+                self._scheduled_backup_finish_add(
+                    jid, lab, kind, cr, first_week, tgt, scripts_dir, docker_dir,
+                    user_sel, v_scope, v_pick, usb_base, vols_ss,
+                )
+
+            self.root.after(0, finish)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _scheduled_backup_finish_add(
+        self, jid, lab, kind, cr, first_week, tgt, scripts_dir, docker_dir,
+        user_sel, v_scope, v_pick, usb_base, vols_ss,
+    ) -> None:
+        scripts_dir = str(scripts_dir or "").rstrip("/") or "/volume1/scripts"
+        docker_dir = str(docker_dir or "").rstrip("/") or "/volume1/docker"
 
         job: dict = {
             "id": jid,
             "label": lab,
             "kind": kind,
             "cron": cr,
-            "first_week": bool(
-                getattr(self, "var_sb_sched_first_week", None) is not None and self.var_sb_sched_first_week.get()
-            ),
+            "first_week": first_week,
             "target_volume": tgt,
             "scripts_dir": scripts_dir,
             "docker_dir": docker_dir,
@@ -3054,7 +3093,7 @@ class MixinTabsSetup:
     def scheduled_backup_sync_to_nas(self):
         if not self._danger_gate():
             return
-        if not getattr(self, "scheduled_backup_jobs", []) and getattr(self, "_scheduled_backup_loaded_cron", None) is None:
+        if getattr(self, "_scheduled_backup_loaded_cron", None) is None:
             en = getattr(self, "ui_lang", "de") == "en"
             messagebox.showwarning(
                 self.t("backup.sched.title"),

@@ -306,6 +306,20 @@ class MixinTransfer:
             raise last_exc
         raise OSError(f"Lokal nicht lesbar: {path}")
 
+    @staticmethod
+    def _redact_sudo_secret(text: str, secret: str) -> str:
+        """PTY-Echo und sudo-Prompt dürfen das Passwort nicht in Log oder Dialog tragen."""
+        raw = text or ""
+        if secret:
+            raw = raw.replace(secret, "***")
+        kept: list[str] = []
+        for line in raw.splitlines():
+            low = line.lower()
+            if "[sudo]" in low or "password for" in low or line.strip() == "***":
+                continue
+            kept.append(line)
+        return "\n".join(kept).strip()
+
     def _ssh_sudo_bash(self, ssh, inner_bash_script):
         """sudo bash -c '...' mit Passwort auf stdin (kein Passwort in der Shell-Zeile)."""
         pw = self._get_effective_ssh_password()
@@ -322,7 +336,7 @@ class MixinTransfer:
         if exit_status != 0:
             err_s = err_b.decode(errors="replace").strip()
             out_s = out_b.decode(errors="replace").strip()
-            hint = err_s or out_s or f"exit {exit_status}"
+            hint = self._redact_sudo_secret(err_s or out_s or f"exit {exit_status}", pw)
             raise OSError(f"sudo auf dem NAS fehlgeschlagen ({exit_status}): {hint[:800]}")
 
     @staticmethod
@@ -661,7 +675,8 @@ class MixinTransfer:
         last_cb_t = 0.0
         last_cb_done = 0
         local_write_path = self._win_long_path_local(local_path)
-        with open(local_write_path, "wb") as lf:
+        partial_path = local_write_path + ".ugreen-partial"
+        with open(partial_path, "wb") as lf:
             while True:
                 chunk = stdout.read(read_chunk)
                 if not chunk:
@@ -682,7 +697,12 @@ class MixinTransfer:
         ex = ch.recv_exit_status()
         if ex != 0:
             hint = (err_b or b"").decode(errors="replace").strip()[:1200]
+            try:
+                os.remove(partial_path)
+            except OSError:
+                pass
             raise OSError(f"SSH cat-Download exit {ex}: {hint}")
+        os.replace(partial_path, local_write_path)
         # Kein harter Abgleich mit vorherigem stat: NAS kann 0/1 byte falsch melden; cat+exit 0 ist maßgeblich.
         if callback:
             ttot = expected_size if expected_size and expected_size > 0 else max(done, 1)
@@ -759,8 +779,10 @@ class MixinTransfer:
         # Backward compatibility: single-file upload from other callers
         return self.explorer_upload_files()
 
-    def _start_upload_queue(self, remote_dir, items, title_suffix="Upload"):
+    def _start_upload_queue(self, remote_dir, items, title_suffix="Upload", on_finished=None):
         if not self._danger_gate():
+            if on_finished is not None:
+                on_finished()
             return
         # items: list[(local_path, remote_rel_path)]
         remote_dir = unicodedata.normalize("NFC", (remote_dir or "").strip())
@@ -1335,7 +1357,14 @@ class MixinTransfer:
                         )
                     self.root.after(300, self.scan_nas)
 
-            self.root.after(0, done)
+            def _finish() -> None:
+                try:
+                    done()
+                finally:
+                    if on_finished is not None:
+                        on_finished()
+
+            self.root.after(0, _finish)
 
         pw.protocol("WM_DELETE_WINDOW", on_cancel)
         threading.Thread(target=worker, daemon=True).start()

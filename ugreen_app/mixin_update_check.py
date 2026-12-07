@@ -208,6 +208,7 @@ class MixinUpdateCheck:
         def worker() -> None:
             download_url = str(release.get("asset_download_url") or "")
             dest = download_dir / asset_name
+            launch_sig: bytes | None = None
 
             def log_pct(pct: str) -> None:
                 self.root.after(0, lambda p=pct: self.set_status(self.t("update.downloading", pct=f"{p}%")))
@@ -242,6 +243,8 @@ class MixinUpdateCheck:
                                 verify_ok, verify_detail = False, "bad_signature_file"
                             else:
                                 verify_ok, verify_detail = verify_file_signature(dest, parsed)
+                                if verify_ok:
+                                    launch_sig = parsed
                         except Exception as exc:
                             verify_ok, verify_detail = False, str(exc)[:120]
                         finally:
@@ -304,6 +307,14 @@ class MixinUpdateCheck:
                     return
                 self.set_status(self.t("update.launching"))
                 try:
+                    from ugreen_app.release_signing import verify_file_signature
+
+                    if launch_sig is None or not verify_file_signature(dest, launch_sig)[0]:
+                        raise OSError("signature changed before launch")
+                    if expected_digest:
+                        hash_ok, _hash_detail = update_check.verify_file_sha256(dest, expected_digest)
+                        if not hash_ok:
+                            raise OSError("digest changed before launch")
                     if sys.platform == "win32":
                         os.startfile(str(dest))  # type: ignore[attr-defined]
                     else:

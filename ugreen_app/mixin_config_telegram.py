@@ -475,10 +475,13 @@ class MixinConfigTelegram:
             return
         data["ui_lang"] = getattr(self, "ui_lang", "de")
         if hasattr(self, "_connection_profiles") and self._connection_profiles:
-            data["profiles"] = self._profiles_sanitized_for_disk()
-            data["active_profile"] = int(getattr(self, "_connection_active_index", 0) or 0)
-            for k in ("ip", "port", "user", "password", "ssh_use_key", "ssh_key_path", "ssh_key_passphrase"):
-                data.pop(k, None)
+            try:
+                data["profiles"] = self._profiles_sanitized_for_disk()
+                data["active_profile"] = int(getattr(self, "_connection_active_index", 0) or 0)
+                for k in ("ip", "port", "user", "password", "ssh_use_key", "ssh_key_path", "ssh_key_passphrase"):
+                    data.pop(k, None)
+            except Exception:
+                pass
         try:
             write_private_json(p, data)
         except Exception:
@@ -1104,6 +1107,8 @@ class MixinConfigTelegram:
                 messagebox.showinfo(self.t("msg.connection"), self.t("msg.saved_to", path=p))
         except Exception as e:
             messagebox.showerror(self.t("msg.connection"), str(e))
+            return False
+        return True
 
     def _on_app_close(self):
         try:
@@ -1526,7 +1531,7 @@ class MixinConfigTelegram:
                 res = self.run_ssh_cmd("ls /volume1/scripts/ 2>/dev/null", update_status=False)
                 for line in str(res or "").splitlines():
                     s = line.strip()
-                    if not s or "Fehler bei SSH" in s:
+                    if not s or nas_utils.looks_like_ssh_error_output(s):
                         continue
                     names.append(s)
             except Exception:
@@ -1704,7 +1709,7 @@ class MixinConfigTelegram:
         host = "NAS"
         try:
             hn = self.run_ssh_cmd("hostname 2>/dev/null", True, update_status=False)
-            if hn and "Fehler bei SSH" not in hn:
+            if hn and not nas_utils.looks_like_ssh_error_output(hn):
                 host = str(hn).strip().splitlines()[0][:80]
         except Exception:
             pass
@@ -1984,9 +1989,9 @@ if __name__ == "__main__":
         else:
             peers = [self._second_nas_one_peer_dict(p) for p in peers_src]
         save_pw = hasattr(self, "var_settings_second_nas_save_pw") and self.var_settings_second_nas_save_pw.get()
+        ai = max(0, min(int(getattr(self, "_second_nas_peer_active", 0) or 0), len(peers) - 1))
         if not save_pw and peers:
             peers[ai]["password"] = ""
-        ai = max(0, min(int(getattr(self, "_second_nas_peer_active", 0) or 0), len(peers) - 1))
         second_nas = dict(peers[ai])
         self._settings_privacy_ensure_struct()
         script_notify = {"rules": self._script_notify_rules_from_ui()}
@@ -2428,7 +2433,8 @@ if __name__ == "__main__":
         path = os.path.abspath(self._app_settings_path())
         try:
             # Verbindungsdaten parallel in die bestehende Connection-Datei schreiben.
-            self._save_connection_config_clicked()
+            if self._save_connection_config_clicked() is False:
+                return
             write_settings_json(path, cfg)
             try:
                 self.ensure_script_notify_runner_on_nas(cfg)
@@ -2680,7 +2686,7 @@ if __name__ == "__main__":
         return rows
 
     def _telegram_raid_suspicious(self, mdstat):
-        if not mdstat or "Fehler bei SSH" in mdstat:
+        if not mdstat or nas_utils.looks_like_ssh_error_output(mdstat):
             return False, ""
         low = mdstat.lower()
         if "degraded" in low or "fault" in low or "failed" in low:
@@ -2747,7 +2753,7 @@ if __name__ == "__main__":
             pass
 
         df = self.run_ssh_cmd("df -P 2>/dev/null", True, update_status=False)
-        if "Fehler bei SSH" in df:
+        if nas_utils.looks_like_ssh_error_output(df):
             if self._telegram_cooldown_ok("ssh_fail", cool, ignore_cooldown):
                 self.telegram_send_raw(f"⚠️ {host}\nSSH-Check fehlgeschlagen (df).", cfg)
             return
@@ -2780,7 +2786,7 @@ if __name__ == "__main__":
             True,
             update_status=False,
         )
-        if "Fehler bei SSH" not in (fan_raw or ""):
+        if not nas_utils.looks_like_ssh_error_output(fan_raw or ""):
             rpms = self._telegram_parse_fan_rpm(fan_raw)
             if not rpms:
                 if self._telegram_cooldown_ok("fan_unread", cool, ignore_cooldown):
@@ -2814,10 +2820,11 @@ if __name__ == "__main__":
         messagebox.showinfo(self.t("msg.telegram"), self.t("msg.telegram_check_started"))
 
     def _telegram_monitor_worker(self):
-        while not self.telegram_stop_event.is_set():
+        stop_event = self.telegram_stop_event
+        while not stop_event.is_set():
             cfg = self._telegram_load_config()
             interval = max(60, int(cfg.get("interval_sec", 300)))
-            if self.telegram_stop_event.wait(timeout=interval):
+            if stop_event.wait(timeout=interval):
                 break
             cfg = self._telegram_load_config()
             if not cfg.get("enabled"):

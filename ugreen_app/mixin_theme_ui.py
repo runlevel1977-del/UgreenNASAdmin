@@ -262,7 +262,7 @@ class MixinThemeUI:
                     if not s:
                         continue
                     lo = s.lower()
-                    if "[sudo]" in lo or "password for" in lo or "fehler bei ssh" in lo:
+                    if "[sudo]" in lo or "password for" in lo or nas_utils.looks_like_ssh_error_output(s):
                         continue
                     model = s
                     break
@@ -270,6 +270,9 @@ class MixinThemeUI:
                 model = ""
 
             def apply():
+                self._header_model_busy = False
+                if model:
+                    self._header_model_loaded = True
                 if lbl is None:
                     return
                 try:
@@ -673,11 +676,12 @@ class MixinThemeUI:
         except tk.TclError:
             pass
         # Sobald SSH verbunden ist, Modell erneut laden (beim Start oft noch keine Session/kein sudo).
-        if ok:
+        if ok and not getattr(self, "_header_model_busy", False) and not getattr(self, "_header_model_loaded", False):
             try:
+                self._header_model_busy = True
                 self._header_refresh_model_async()
             except Exception:
-                pass
+                self._header_model_busy = False
 
     def _ssh_probe_credentials_ready(self) -> bool:
         """True wenn Host, User und Auth (Passwort/Keyring/SSH-Key) für einen Kurztest da sind."""
@@ -1966,7 +1970,7 @@ class MixinThemeUI:
             if hasattr(self, "entry_filename"):
                 state["filename"] = self.entry_filename.get()
             if hasattr(self, "text_editor"):
-                state["editor"] = self.text_editor.get("1.0", tk.END)
+                state["editor"] = self.text_editor.get("1.0", "end-1c")
             if hasattr(self, "notebook"):
                 state["tab_idx"] = self.notebook.index(self.notebook.select())
             if hasattr(self, "entry_docker_compose"):

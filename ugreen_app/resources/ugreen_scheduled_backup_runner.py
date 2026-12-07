@@ -403,6 +403,13 @@ def _run_tar(
         if _path_resolves_through_symlink(dest_dir):
             raise ValueError("Backup directory uses a symbolic-link path")
         os.makedirs(dest_dir, exist_ok=True)
+        try:
+            os.chmod(dest_dir, 0o750)
+            vol_gid = os.stat(root_base).st_gid
+            if vol_gid:
+                os.chown(dest_dir, 0, vol_gid)
+        except OSError:
+            pass
         ts = time.strftime("%Y%m%d_%H%M%S")
         dest_file = os.path.join(dest_dir, f"{tag}_{ts}_{uuid.uuid4().hex[:12]}.tar.gz")
         fd, partial = tempfile.mkstemp(prefix=".ugreen-backup-", suffix=".partial", dir=dest_dir)
@@ -412,9 +419,11 @@ def _run_tar(
         cmd.extend(f"--exclude={str(g).strip()}" for g in excludes if str(g).strip())
         cmd.extend(["--", *selected])
         proc = subprocess.run(cmd, capture_output=False, timeout=86400, check=False)
-        if proc.returncode != 0:
+        if proc.returncode not in (0, 1):
             print(f"tar exit {proc.returncode}", flush=True)
             return False
+        if proc.returncode == 1:
+            print("tar warning: a file changed while reading; archive is kept only if it validates", flush=True)
         if not os.path.isfile(partial) or os.path.getsize(partial) == 0:
             print("tar produced no archive", flush=True)
             return False
@@ -426,7 +435,13 @@ def _run_tar(
         with open(partial, 'r+b') as archive:
             os.fsync(archive.fileno())
         os.replace(partial, dest_file)
-        os.chmod(dest_file, 0o644)
+        os.chmod(dest_file, 0o640)
+        try:
+            vol_gid = os.stat(root_base).st_gid
+            if vol_gid:
+                os.chown(dest_file, 0, vol_gid)
+        except OSError:
+            pass
     except Exception as e:
         print(f"tar failed: {e}", flush=True)
         return False

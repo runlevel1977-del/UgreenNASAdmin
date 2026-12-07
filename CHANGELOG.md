@@ -1,5 +1,117 @@
 # Changelog — Ugreen NAS Admin
 
+## 23.8.91 — 2026-12-07
+
+### Deutsch
+
+Seit **23.8.89**. Diese Fassung bündelt die Prüfung der freien App. Fehlschläge werden nicht mehr als Erfolg angezeigt, und Zugangsdaten bleiben nicht mehr für jeden NAS-Benutzer lesbar.
+
+#### Löschen, Kopieren, Downloads
+
+- **NAS ↔ NAS:** Löschen gilt nur unter einem Volume, unter Home oder auf einem externen Laufwerk. Die Volume-Wurzel und Systemordner (`/`, `/home`, `/usr`, `/etc` und so weiter) werden abgelehnt. Schlägt `rm` fehl, bleibt der Eintrag im Baum und es kommt eine Fehlermeldung. Vorher stand dort trotzdem „gelöscht“.
+- Die SMB-Verbindung zum zweiten NAS bleibt bestehen, solange ein Scan, eine Ordnerliste oder eine Übertragung läuft. Ein kurzer Wechsel auf einen anderen Tab bricht den Lauf nicht mehr ab.
+- Dateien vom UGREEN-NAS auf das zweite NAS überschreiben vorhandene Dateien nicht. Der neue Name bekommt eine Nummer. Namen mit `..` oder `\` bleiben im gewählten Zielordner.
+- Dieselbe Grenze gilt für Downloads auf den PC. Ein abgebrochener Download hinterlässt keine halbe Datei unter dem endgültigen Namen. Eine leere Übertragung ersetzt eine vorhandene lokale Datei nicht durch 0 Byte.
+- Im Explorer behalten Dateinamen führende und abschließende Leerzeichen. `rm`, Verschieben und Kopieren treffen den Eintrag, der im Baum steht.
+- Aufklappen eines Ordners löscht die alten Kinder, bevor die neue Liste kommt. Einträge erscheinen nicht mehr doppelt.
+- Die Skriptsicherung prüft die SSH-Antwort und den Dateinamen und schreibt die Bytes so, wie sie vom NAS kamen, ohne zusätzliche Zeilenumbrüche von Windows.
+
+#### Geplante Sicherungen und Cron
+
+- **Auf NAS speichern** schreibt den Zeitplan nur, wenn er vorher mit **Von NAS laden** geholt wurde. Ein Sprach- oder Themenwechsel verwirft diesen Stand. Danach muss man erneut laden. Sonst könnte eine leere Liste die Jobs auf dem NAS ersetzen.
+- Ein SSH-Fehler beim Lesen von `/etc/cron.d/papa_jobs` wird nicht als neue Cron-Datei gespeichert. Englische Fehltexte („SSH connection error“, Timeout, „connection refused“) zählen mit, nicht nur der deutsche Satz.
+- Ein Skriptname im Zeitplan trifft nur den eigenen Job. `test.sh` hängt nicht mehr an `mytest.sh`.
+- Nach dem Entsperren der Danger-Funktionen bleiben die Cron-Felder beschreibbar. Eigene Werte wie `*/5` kann man wieder eintippen.
+- Das fertige Archiv liegt in einem Ordner mit Modus **0750**, die Datei mit **0640**, Gruppe des Volumes. Andere NAS-Benutzer können die Sicherung nicht lesen. Ein Admin in dieser Gruppe kann sie weiter lesen. In 23.8.89 war die Datei 0644 in einem für alle zugänglichen Ordner.
+- Bricht `tar` mit Code 1 ab, weil sich eine Datei während des Lesens geändert hat, bleibt das Archiv erhalten, wenn die Prüfung danach stimmt.
+- Sammeln der Volumes für ein manuelles Backup und das Hinzufügen eines Zeitplans laufen nicht mehr auf dem UI-Thread. Die Oberfläche wartet nicht auf diese SSH-Abfrage.
+
+#### Dateirechte und Passwörter
+
+- **Als root speichern** behält die bisherigen Dateirechte. Eine neue Punktdatei wird 600. Steht in der Cron-Datei eine URL mit Benutzer und Passwort, wird die Datei 600.
+- Speichern ohne root behält den bisherigen Modus. Ein Skript, das vorher ausführbar war, bleibt ausführbar. Schlägt das Umbenennen fehl, bleibt die vorhandene Datei stehen.
+- Das sudo-Passwort steht nicht mehr in der Fehlermeldung eines Transfers und nicht in der Transfer-Logdatei.
+- Eine RTSP-Adresse mit Passwort steht nicht in der Auswahlliste, nicht im Protokoll, nicht in `ps` und nicht in der Cron-Zeile. ffmpeg liest sie aus einer Datei mit Modus 600. `%` im Cron-Befehl wird maskiert, damit cron die Zeile nicht zerschneidet.
+- Die Lüfterkurve schreibt nur einen echten Gerätepfad in die Env-Datei. Leerzeichen oder Shell-Zeichen in diesem Pfad werden nicht minütlich als root ausgeführt.
+- Speichern der Einstellungen sagt nur dann „gespeichert“, wenn auch die Verbindung gespeichert wurde. Fehlt der Schlüsselbund, bricht der Sprachwechsel nicht mehr ab. Das Passwort eines zweiten NAS, das nicht gespeichert werden soll, löst keinen Absturz aus.
+
+#### RAID, Bericht, Sperrliste, Updates
+
+- RAID-Status mit `[U_]` oder `[UU_]` wird gemeldet, auch wenn davor eine andere Klammer steht, zum Beispiel `[2/1]`. Der Tagesbericht wertet `[UU_]` nicht mehr als gesund, nur weil darin die Buchstaben `UU` vorkommen.
+- Eine ungültige UGOS-Sperrliste wird nicht durch eine neue Liste ersetzt, die nur die eine neue IP enthält. Der Lauf endet mit einem Fehler.
+- Vor dem Start eines Updates wird die Signatur noch einmal geprüft, unmittelbar bevor die EXE gestartet wird.
+- Ein leeres Volume zeigt 0 % und nicht 100 %. Eine getrennte Netzwerkkarte löst keine Warnung „0 Mbit/s“ aus.
+
+#### Oberfläche, SSH, Docker, Migration, Webcam
+
+- Eine lange Webcam-Aufnahme und ein Container-Update über Watchtower nutzen eine eigene SSH-Sitzung. Die übrigen SSH-Aktionen der Oberfläche warten nicht, bis die Aufnahme oder der Image-Pull fertig ist. Die Aufnahme darf so lange laufen, wie die gewählte Dauer plus Reserve, nicht mehr nur zwei Minuten.
+- Watchtower sammelt die Ausgabe des Docker-Befehls, nicht nur die der letzten Zeile, und bricht große Images nicht mehr nach dem kurzen Standard-Timeout ab.
+- `docker compose` und `docker run` aus der Oberfläche laufen im Hintergrund. Die temporäre Compose-Datei mit Passwörtern wird danach gelöscht, auch wenn der Start scheitert. Erfolg wird nur gemeldet, wenn der Befehl wirklich durchgelaufen ist. `docker stop`, `restart` und `rm` zeigen einen Fehlerdialog, wenn der Befehl scheitert. In `docker stop` kommen nur echte Container-IDs, kein SSH-Fehlertext.
+- Das Dashboard beendet die alte Live-Schleife, bevor eine neue beginnt. Ein Sprachwechsel startet nicht mehrere Schleifen parallel. Hängt eine Abfrage, bricht sie nach 45 Sekunden ab, statt das Fenster dauerhaft einzufrieren.
+- Die Lüfterkurve startet nicht bei jedem Sensorwechsel eine weitere sudo-Kette. Ein fehlgeschlagener SSH-Lauf, auch auf Englisch, gilt nicht als „OK“. Das Boot-Profil meldet nur Erfolg, wenn die Datei wirklich geschrieben wurde.
+- Die Migration liest die Felder, bevor der Hintergrundlauf beginnt. Schließt man den Dialog, kommt kein Fehlerfenster auf ein Fenster, das es nicht mehr gibt. Die Größenprüfung darf bis zu 30 Minuten dauern. Die rsync-Fortschrittsanzeige bricht lange Kopien nicht mehr ab, weil die Ausgabe 8 MB überschreitet.
+- Portainer im Rezept nutzt am Host Port **9444**. Port 9443 bleibt der UGOS-Oberfläche. Paperless bekommt denselben Datenbanknamen, Benutzer und dasselbe Passwort wie Postgres (`PAPERLESS_DBNAME`, `PAPERLESS_DBUSER`, `PAPERLESS_DBPASS`).
+- Netzwerk-IP, die App-Kacheln und das Ausrollen von Watch und Tagesbericht lesen die Eingabefelder im UI-Thread, nicht aus dem Worker.
+
+#### Sprachen
+
+- **Über**, die Checkbox zum Speichern des Passworts, der kroatische Feedback-Text und die Dialoge zum SSH-Schlüssel sind in den neun weiteren Sprachen übersetzt (Kroatisch, Französisch, Spanisch, Italienisch, Polnisch, Russisch, Türkisch, Koreanisch, Chinesisch). Ein Platzhalterfehler in einem Text zeigt den Rohtext, statt den Dialog abstürzen zu lassen.
+
+### English
+
+Since **23.8.89**. This build is the review of the free app. A failed step is no longer reported as success, and credentials are no longer left readable by every NAS user.
+
+#### Delete, copy, downloads
+
+- **NAS ↔ NAS:** Delete only runs under a volume, under home, or on an external drive. The volume root and system folders (`/`, `/home`, `/usr`, `/etc`, and so on) are refused. If `rm` fails, the tree row stays and an error is shown. Previously the row still said deleted.
+- The SMB session to the second NAS stays up while a scan, a folder listing, or a transfer is running. Switching to another tab for a moment no longer aborts the run.
+- Files copied from the UGREEN NAS to the second NAS do not overwrite existing files. The new name gets a number. Names containing `..` or `\` stay inside the chosen destination folder.
+- The same bound applies to downloads onto the PC. A cancelled download does not leave a partial file under the final name. An empty transfer does not replace an existing local file with 0 bytes.
+- Explorer names keep leading and trailing spaces. Delete, move, and copy hit the entry that is shown in the tree.
+- Expanding a folder removes the old children before the new listing arrives. Entries no longer appear twice.
+- The script backup checks the SSH reply and the file name, and writes the bytes as they came from the NAS, without extra Windows line endings.
+
+#### Scheduled backups and cron
+
+- **Save to NAS** writes the schedule only after **Load from NAS**. Switching language or theme drops that loaded copy, and the plan has to be loaded again. Otherwise an empty list could replace the jobs on the NAS.
+- An SSH error while reading `/etc/cron.d/papa_jobs` is not saved as the new cron file. English error text (“SSH connection error”, timeout, “connection refused”) counts, not only the German sentence.
+- A script name in the schedule matches only its own job. `test.sh` no longer attaches to `mytest.sh`.
+- After the danger functions are unlocked, the cron fields stay editable. Values such as `*/5` can be typed again.
+- The finished archive is mode **0640** in a directory mode **0750**, with the volume’s group. Other NAS users cannot read the backup. An admin in that group still can. In 23.8.89 the file was mode 0644 in a directory everyone could enter.
+- If `tar` exits with code 1 because a file changed while it was being read, the archive is kept when the later check succeeds.
+- Collecting volumes for a manual backup, and adding a schedule, no longer run on the UI thread. The window does not wait on that SSH query.
+
+#### File modes and passwords
+
+- **Save as root** keeps the file mode that was already there. A new dotfile is mode 600. A cron file that contains a URL with a user and password is mode 600.
+- Saving without root keeps the existing mode. A script that was executable stays executable. If the rename fails, the existing file stays.
+- The sudo password no longer appears in a transfer error or in the transfer log.
+- An RTSP URL that contains a password is not shown in the picker, the log, `ps`, or the cron line. ffmpeg reads it from a mode-600 file. A `%` in the cron command is escaped, so cron does not split the line.
+- The fan curve writes only a real device path into the env file. Spaces or shell characters in that path are not executed as root every minute.
+- Saving settings says “saved” only when the connection was saved as well. A missing keyring no longer aborts a language change. Choosing not to store the second NAS password no longer crashes the save.
+
+#### RAID, report, block list, updates
+
+- RAID state `[U_]` or `[UU_]` is reported even when another bracket comes first, for example `[2/1]`. The daily report no longer treats `[UU_]` as healthy just because the letters `UU` appear in it.
+- An invalid UGOS block list is not replaced by a new list that contains only the one new IP. The run stops with an error.
+- An update is signature-checked again immediately before the EXE is started.
+- An empty volume shows 0 %, not 100 %. A disconnected network port does not warn “0 Mbit/s”.
+
+#### Window, SSH, Docker, migration, webcam
+
+- A long webcam recording and a Watchtower container update use their own SSH session. Other SSH actions in the window do not wait until the recording or the image pull finishes. The recording may run for the chosen duration plus a margin, not only for two minutes.
+- Watchtower keeps the output of the Docker command, not only of the last line, and no longer stops a large image after the short default timeout.
+- `docker compose` and `docker run` from the window run in the background. The temporary compose file that holds passwords is removed afterwards, including when the start fails. Success is reported only when the command actually finished. `docker stop`, `restart`, and `rm` show an error when the command fails. `docker stop` receives only real container ids, not SSH error text.
+- The dashboard stops the old live loop before a new one starts. A language change does not leave several loops running. A hung query stops after 45 seconds instead of freezing the window.
+- The fan curve does not start another sudo chain on every sensor change. A failed SSH run, including an English error, is not treated as OK. The boot profile reports success only when the file was actually written.
+- Migration reads the fields before the background run starts. Closing the dialog does not open an error on a window that is already gone. The size check may take up to 30 minutes. The rsync progress line no longer aborts a long copy because the output passed 8 MB.
+- The Portainer recipe uses host port **9444**. Port 9443 stays with the UGOS web UI. Paperless gets the same database name, user, and password as Postgres (`PAPERLESS_DBNAME`, `PAPERLESS_DBUSER`, `PAPERLESS_DBPASS`).
+- The network-IP action, the app tiles, and watch/daily-report deploy read the entry fields on the UI thread, not from the worker.
+
+#### Languages
+
+- **About**, the save-password checkbox, the Croatian feedback text, and the SSH key dialogs are translated in the nine other languages (Croatian, French, Spanish, Italian, Polish, Russian, Turkish, Korean, Chinese). A bad placeholder in a string shows the raw text instead of crashing the dialog.
+
 ## 23.8.89 — 2026-12-03
 
 ### Deutsch
@@ -110,11 +222,13 @@
 
 ### Deutsch
 
-- **Moving Files 0.2.0.0058:** Der Dienst nimmt Verbindungen nur noch auf 127.0.0.1:29140 an. Ein Rechner im LAN kann `/api/browse` und `/api/state` nicht mehr direkt aufrufen. Die Oberfläche läuft weiter über den UGOS-Proxy nach der Anmeldung. `accessCtrl.isAuthRequired` bleibt `true`.
+- **Moving Files 0.2.0.0059:** Im ausgelieferten Paket steht `accessCtrl.isAuthRequired` auf `true`. 0.2.0.0058 hatte den Schalter in der UPK noch auf `false`, obwohl der Dienst nur auf 127.0.0.1 hörte.
+- **Moving Files 0.2.0.0058:** Der Dienst nimmt Verbindungen nur noch auf 127.0.0.1:29140 an. Ein Rechner im LAN kann `/api/browse` und `/api/state` nicht mehr direkt aufrufen. Die Oberfläche läuft weiter über den UGOS-Proxy nach der Anmeldung.
 
 ### English
 
-- **Moving Files 0.2.0.0058:** The service accepts connections only on 127.0.0.1:29140. A LAN client can no longer call `/api/browse` or `/api/state` directly. The window still opens through the UGOS proxy after login. `accessCtrl.isAuthRequired` stays `true`.
+- **Moving Files 0.2.0.0059:** The shipped package sets `accessCtrl.isAuthRequired` to `true`. 0.2.0.0058 still had that switch set to `false` inside the UPK, while the service already listened only on 127.0.0.1.
+- **Moving Files 0.2.0.0058:** The service accepts connections only on 127.0.0.1:29140. A LAN client can no longer call `/api/browse` or `/api/state` directly. The window still opens through the UGOS proxy after login.
 
 ## 23.8.85 — 2026-11-17
 

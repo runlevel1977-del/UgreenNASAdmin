@@ -204,7 +204,8 @@ def make_rtsp_source(url: str) -> WebcamSource | None:
     u = normalize_rtsp_url(url)
     if not u:
         return None
-    short = u if len(u) <= 56 else (u[:53] + "...")
+    shown = re.sub(r"(://)[^/@]+@", r"\1", u)
+    short = shown if len(shown) <= 56 else (shown[:53] + "...")
     return WebcamSource(key=f"rtsp:{u}", label=f"[RTSP] {short}", kind="rtsp", meta={"url": u})
 
 
@@ -225,6 +226,27 @@ def network_stream_url(src: WebcamSource, *, live_url: str = "") -> str:
         raw = (live_url or "").strip() or str(src.meta.get("rtsp_url") or "")
         return normalize_rtsp_url(raw) if raw else ""
     return ""
+
+
+def stream_has_userinfo(url: str) -> bool:
+    """True when the URL carries user:password before the host."""
+    rest = (url or "").split("://", 1)
+    return len(rest) == 2 and "@" in rest[1]
+
+
+def ffconcat_document(url: str) -> str:
+    """ffconcat body so ffmpeg reads the URL from a file, not from argv."""
+    escaped = (url or "").replace("'", "'\\''")
+    return f"ffconcat version 1.0\nfile '{escaped}'\n"
+
+
+def ffmpeg_input_via_concat(path: str) -> str:
+    """ffmpeg input args that point at a mode-600 ffconcat file."""
+    q = shlex.quote(path)
+    return (
+        "-f concat -safe 0 -protocol_whitelist file,rtsp,rtp,tcp,udp,http,https,tls "
+        f"-rtsp_transport tcp -i {q}"
+    )
 
 
 def build_ffmpeg_input(src: WebcamSource, *, fps: str, res: str, stream_url: str = "") -> str:
@@ -249,7 +271,7 @@ def build_ffmpeg_probe_input(src: WebcamSource, *, stream_url: str = "") -> str:
     return f"-rtsp_transport tcp -i {shlex.quote(url)}"
 
 
-def preflight_shell(src: WebcamSource, save_dir: str, *, stream_url: str = "") -> str:
+def preflight_shell(src: WebcamSource, save_dir: str, *, stream_url: str = "", probe_input: str = "") -> str:
     qdir = shlex.quote((save_dir or "/volume1/webcam").strip())
     base = (
         f"DIR={qdir}; "
@@ -272,7 +294,7 @@ def preflight_shell(src: WebcamSource, save_dir: str, *, stream_url: str = "") -
             "touch \"$DIR/.webcam_write_test_root\" >/dev/null 2>&1 && rm -f \"$DIR/.webcam_write_test_root\" >/dev/null 2>&1 && echo WRR=1 || echo WRR=0; "
             "FREE=$(df -Pm \"$DIR\" 2>/dev/null | awk 'NR==2{print $4}'); [ -n \"$FREE\" ] && echo FR=$FREE || echo FR=0"
         )
-    inp = build_ffmpeg_probe_input(src, stream_url=stream_url)
+    inp = probe_input or build_ffmpeg_probe_input(src, stream_url=stream_url)
     return (
         f"{base}; "
         f"/usr/bin/ffmpeg -hide_banner -loglevel error {inp} -t 2 -f null - >/dev/null 2>&1 && echo ST=1 || echo ST=0"

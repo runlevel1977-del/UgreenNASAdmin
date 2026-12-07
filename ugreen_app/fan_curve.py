@@ -17,6 +17,14 @@ MIN_POINTS = 2
 MAX_POINTS = 12
 
 
+def _shell_token(value: object) -> str:
+    """Nur ein Gerätepfad, damit die Env-Datei beim Sourcen nichts ausführt."""
+    text = str(value or "").strip()
+    if re.fullmatch(r"/dev/[A-Za-z0-9._/-]{1,64}", text):
+        return text
+    return ""
+
+
 def normalize_points(raw: list[Any]) -> list[tuple[int, int]]:
     out: list[tuple[int, int]] = []
     for item in raw or []:
@@ -179,7 +187,7 @@ def build_multi_env_body(
                 f"F{i}_ID={fid}",
                 f"F{i}_ENABLED={en}",
                 f"F{i}_SENSOR={c.get('sensor', 'cpu')}",
-                f"F{i}_DISK_DEV={c.get('disk_dev', '')}",
+                f"F{i}_DISK_DEV={_shell_token(c.get('disk_dev', ''))}",
                 f"F{i}_HYST_C={max(0, min(10, int(c.get('hyst_c', DEFAULT_HYST_C))))}",
                 f"F{i}_POINTS={points_to_env_string(pts) if pts else ''}",
                 f"F{i}_PWM_SEC={use2}",

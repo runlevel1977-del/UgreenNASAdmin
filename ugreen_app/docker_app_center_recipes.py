@@ -149,6 +149,9 @@ RECIPES: list[AppCenterRecipe] = [
     environment:
       - PAPERLESS_REDIS=redis://broker:6379
       - PAPERLESS_DBHOST=db
+      - PAPERLESS_DBNAME=paperless
+      - PAPERLESS_DBUSER=paperless
+      - PAPERLESS_DBPASS=change_me_db
       - PAPERLESS_SECRET_KEY=change_me_secret
       - USERMAP_UID=1000
       - USERMAP_GID=1000
@@ -370,7 +373,7 @@ RECIPES: list[AppCenterRecipe] = [
     restart: unless-stopped
     ports:
       - "9000:9000"
-      - "9443:9443"
+      - "9444:9443"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - /volume1/docker/portainer:/data

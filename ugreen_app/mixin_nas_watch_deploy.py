@@ -220,6 +220,10 @@ class MixinNasWatchDeploy:
             messagebox.showerror(self.t("msg.nas_watch"), self.t("msg.nas_watch_script_missing", e=e))
             return
         cfg_b = json.dumps(cfg, indent=2).encode("utf-8")
+        host_v = self.entry_ip.get().strip()
+        user_v = self.entry_user.get()
+        pass_v = self._get_effective_ssh_password()
+        auth = self._ssh_auth_payload()
 
         def work():
             # run_ssh_cmd darf im Worker-Thread kein set_status aufrufen (Tk nicht thread-safe → Freeze unter Windows).
@@ -227,11 +231,10 @@ class MixinNasWatchDeploy:
             ok2, e2 = False, ""
             thread_err: str | None = None
             try:
-                auth = self._ssh_auth_payload()
                 ok1, e1 = self._ssh_mgr.write_remote_file_sudo(
-                    self.entry_ip.get().strip(),
-                    self.entry_user.get(),
-                    self._get_effective_ssh_password(),
+                    host_v,
+                    user_v,
+                    pass_v,
                     script_b,
                     self.REMOTE_SCRIPT,
                     chmod_mode="755",
@@ -241,9 +244,9 @@ class MixinNasWatchDeploy:
                     ssh_key_passphrase=auth["ssh_key_passphrase"],
                 )
                 ok2, e2 = self._ssh_mgr.write_remote_file_sudo(
-                    self.entry_ip.get().strip(),
-                    self.entry_user.get(),
-                    self._get_effective_ssh_password(),
+                    host_v,
+                    user_v,
+                    pass_v,
                     cfg_b,
                     self.REMOTE_CONFIG,
                     chmod_mode="600",
@@ -424,17 +427,20 @@ class MixinNasWatchDeploy:
             messagebox.showerror(self.t("msg.daily_report"), self.t("msg.daily_report_script_missing", e=e))
             return
         cfg_b = json.dumps(cfg, indent=2).encode("utf-8")
+        host_v = self.entry_ip.get().strip()
+        user_v = self.entry_user.get()
+        pass_v = self._get_effective_ssh_password()
+        auth = self._ssh_auth_payload()
 
         def work():
             ok1, e1 = False, ""
             ok2, e2 = False, ""
             thread_err: str | None = None
             try:
-                auth = self._ssh_auth_payload()
                 ok1, e1 = self._ssh_mgr.write_remote_file_sudo(
-                    self.entry_ip.get().strip(),
-                    self.entry_user.get(),
-                    self._get_effective_ssh_password(),
+                    host_v,
+                    user_v,
+                    pass_v,
                     script_b,
                     self.REMOTE_DAILY_SCRIPT,
                     chmod_mode="755",
@@ -444,9 +450,9 @@ class MixinNasWatchDeploy:
                     ssh_key_passphrase=auth["ssh_key_passphrase"],
                 )
                 ok2, e2 = self._ssh_mgr.write_remote_file_sudo(
-                    self.entry_ip.get().strip(),
-                    self.entry_user.get(),
-                    self._get_effective_ssh_password(),
+                    host_v,
+                    user_v,
+                    pass_v,
                     cfg_b,
                     self.REMOTE_DAILY_CONFIG,
                     chmod_mode="600",

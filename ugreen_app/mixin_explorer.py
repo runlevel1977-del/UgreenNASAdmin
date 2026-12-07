@@ -238,14 +238,13 @@ class MixinExplorer:
             return
         p = self.get_full_path_for_tree(tree, item)
 
-        for c in tree.get_children(item):
-            if tree.item(c, "text") == self.t("explorer.loading"):
-                tree.delete(c)
+        for c in list(tree.get_children(item)):
+            tree.delete(c)
 
         load_ph = tree.insert(item, tk.END, text=self.t("explorer.loading"))
 
         def worker():
-            res = self.run_ssh_cmd(f"LC_ALL=C ls -lnAp {shlex.quote(p)}", False, update_status=False)
+            res = self.run_ssh_cmd(f"LC_ALL=C ls -lnApQ {shlex.quote(p)}", False, update_status=False)
 
             def apply_listing():
                 if not tree.exists(item):
@@ -349,7 +348,11 @@ class MixinExplorer:
         parts = []
         curr = item_id
         while curr:
-            text = tree.item(curr, "text").replace("  🖴 ", "").replace("  📁 ", "").replace("  📄 ", "").strip()
+            text = tree.item(curr, "text")
+            for prefix in ("  🖴 ", "  📁 ", "  📄 "):
+                if text.startswith(prefix):
+                    text = text[len(prefix):]
+                    break
             parts.insert(0, text)
             curr = tree.parent(curr)
         raw = "/" + "/".join(parts)
@@ -1439,9 +1442,11 @@ class MixinExplorer:
 
             is_yaml = content.startswith("version:") or "services:" in content or content.lstrip().startswith("services:")
 
+            deploy_yaml = ""
             if is_yaml:
                 self.log("📄 Modus: Docker-Compose (YAML)")
-                temp_yaml = f"/volume1/docker/.ugreen_deploy_{uuid.uuid4().hex[:10]}.yaml"
+                deploy_yaml = f"/volume1/docker/.ugreen_deploy_{uuid.uuid4().hex[:10]}.yaml"
+                temp_yaml = deploy_yaml
                 self.run_ssh_cmd("mkdir -p /volume1/docker", True)
 
                 b64_content = base64.b64encode(content.encode()).decode()
@@ -1478,18 +1483,38 @@ class MixinExplorer:
                         self.log(f"✅ {host_path}")
 
             self.log("⏳ Sende Befehl an NAS...")
-            res = self.run_ssh_cmd_ex(final_cmd, True, long_running=True, command_timeout=3600)
-            text = (res.output or "") if res is not None else ""
-            if text:
-                self.log(f"📝 Rückmeldung: {text[:200]}...")
-            if not getattr(res, "ok", False):
-                messagebox.showerror(self.t("msg.docker_status"), text.strip()[:1500] or self.t("ssh.error"))
-                return
 
-            messagebox.showinfo(self.t("msg.docker_status"), self.t("msg.docker_status_done"))
-            _close_vars_win()
-            dw.destroy()
-            self.root.after(2000, self.refresh_docker_list)
+            def _docker_start_worker(cmd=final_cmd, yaml_path=deploy_yaml) -> None:
+                res = None
+                try:
+                    res = self.run_ssh_cmd_ex(cmd, True, long_running=True, command_timeout=3600)
+                finally:
+                    if yaml_path:
+                        try:
+                            self.run_ssh_cmd(f"rm -f -- {shlex.quote(yaml_path)}", True, update_status=False)
+                        except Exception:
+                            pass
+                text = (res.output or "") if res is not None else ""
+
+                def _done() -> None:
+                    if text:
+                        self.log(f"📝 Rückmeldung: {text[:200]}...")
+                    if not getattr(res, "ok", False):
+                        messagebox.showerror(self.t("msg.docker_status"), text.strip()[:1500] or self.t("ssh.error"))
+                        return
+                    messagebox.showinfo(self.t("msg.docker_status"), self.t("msg.docker_status_done"))
+                    _close_vars_win()
+                    try:
+                        if dw.winfo_exists():
+                            dw.destroy()
+                    except tk.TclError:
+                        pass
+                    self.root.after(2000, self.refresh_docker_list)
+
+                self.root.after(0, _done)
+
+            threading.Thread(target=_docker_start_worker, daemon=True).start()
+            return
 
         _dock_btn(tools, self.t("docker.wizard.load_file"), load_file).pack(side=tk.LEFT, padx=(0, 8))
         _dock_btn(tools, self.t("docker.wizard.load_github"), load_github).pack(side=tk.LEFT, padx=(0, 8))
@@ -1525,11 +1550,25 @@ class MixinExplorer:
             b_dir = os.path.join(self._app_data_dir(), f"Backup_{ts}")
             if not os.path.exists(b_dir): os.makedirs(b_dir)
             self.log(f"📂 Backup nach: {b_dir}")
-            res = self.run_ssh_cmd("ls -1 /volume1/scripts/")
-            files = [f.strip() for f in res.splitlines() if f.strip() and "ls:" not in f]
+            listed = self.run_ssh_cmd_ex("ls -1 /volume1/scripts/")
+            if not getattr(listed, "ok", False) or nas_utils.looks_like_ssh_error_output(listed.output or ""):
+                self.log(f"❌ {(listed.output or '').strip() or self.t('ssh.error')}")
+                return
+            files = []
+            for raw_name in (listed.output or "").splitlines():
+                fn = raw_name.strip()
+                if not fn or fn in (".", "..") or "/" in fn or "\\" in fn or ".." in fn:
+                    continue
+                if not re.fullmatch(r"[A-Za-z0-9._-]{1,180}", fn):
+                    continue
+                files.append(fn)
             for fn in files:
-                c = self.run_ssh_cmd(f"cat {shlex.quote(posixpath.join('/volume1/scripts', fn))}")
-                with open(os.path.join(b_dir, fn), "w", encoding="utf-8") as f: f.write(c)
+                got = self.run_ssh_cmd_ex(f"cat -- {shlex.quote(posixpath.join('/volume1/scripts', fn))}")
+                if not getattr(got, "ok", False) or nas_utils.looks_like_ssh_error_output(got.output or ""):
+                    self.log(f"  -> {fn} fehlgeschlagen")
+                    continue
+                with open(os.path.join(b_dir, fn), "wb") as f:
+                    f.write((got.output or "").encode("utf-8", errors="surrogateescape"))
                 self.log(f"  -> {fn} ok")
             self.log(f"✅ Backup fertig")
         except Exception as e:
@@ -1555,7 +1594,10 @@ class MixinExplorer:
             self.scheduler_expanded = False
 
     def edit_cronjobs(self):
-        res = self._sanitize_stable_cron_text(self.run_ssh_cmd(f"cat {self.stable_cron_path}", True))
+        res = self._read_stable_cron_raw()
+        if res is None:
+            messagebox.showerror(self.t("msg.save_error"), self.t("ssh.error"))
+            return
         self.entry_filename.delete(0, tk.END)
         self.entry_filename.insert(0, "STABLE_TASKS")
         self.text_editor.delete("1.0", tk.END)
@@ -1615,9 +1657,14 @@ class MixinExplorer:
                 return
             self.log(f"🐳 Starte {fn} manuell in Docker...")
             remove_cmd, cmd = docker_script_commands(fn)
-            self.run_ssh_cmd(remove_cmd, True)
-            out = self.run_ssh_cmd(cmd, True)
-
+            removed = self.run_ssh_cmd_ex(remove_cmd, True)
+            started = self.run_ssh_cmd_ex(cmd, True)
+            out = (started.output or "") if started is not None else ""
+            if not getattr(removed, "ok", True) and (removed.output or "").strip():
+                self.log(f"⚠️ {(removed.output or '').strip()[:300]}")
+            if not getattr(started, "ok", False):
+                self.log(f"❌ {(out or '').strip()[:500] or self.t('ssh.error')}")
+                return
             self.log(f"✅ Container gestartet! ID: {out.strip()[:12]}")
             self.log("Wechsle in den 'Docker Manager' Tab für den Status und die Logs.")
 
@@ -2552,10 +2599,18 @@ class MixinExplorer:
         parts = []
         for part in str(rel or "").replace("\\", "/").split("/"):
             part = re.sub(r'[:<>"|?*]', "_", part).strip()
-            parts.append(part or "_")
+            if part in ("", ".", ".."):
+                part = "_"
+            parts.append(part)
         rel = "/".join(parts)
         rel_os = rel.replace("/", os.sep)
-        cand = os.path.normpath(os.path.join(local_root, rel_os))
+        root = os.path.abspath(local_root)
+        cand = os.path.normpath(os.path.join(root, rel_os))
+        try:
+            if os.path.commonpath([root, cand]) != root:
+                cand = os.path.join(root, "_")
+        except ValueError:
+            cand = os.path.join(root, "_")
         parent = os.path.dirname(cand)
         if parent:
             os.makedirs(parent, exist_ok=True)

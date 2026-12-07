@@ -1218,7 +1218,7 @@ The context menus are equivalent action triggers to toolbar buttons, not just ad
 ### 28.3 Context menus
 
 - Upload to the other side
-- Delete on current page
+- Delete on current page. On the UGREEN side only under a volume, home or external drive. If the delete fails, the row stays.
 
 ---
 
@@ -1237,7 +1237,7 @@ The context menus are equivalent action triggers to toolbar buttons, not just ad
 4. Trigger transfer via context menu.
 5. Check result/error.
 
-If a folder is selected, the same extension question appears as in the Explorer (`fits, fit`, empty = every file). Other files stay where they are.
+If a folder is selected, the same extension question appears as in the Explorer (`fits, fit`, empty = every file). Other files stay where they are. The SMB connection stays up while a scan or a transfer is running. Another tab disconnects it only after that. A file on the second NAS is not overwritten; the new name gets a number.
 
 ### 46.3 typical errors
 
@@ -1291,7 +1291,7 @@ Error case:
 
 **Transfer Hub 0.6.41:** The log uses the language of the interface. That choice also applies to scheduled runs. Lines that rsync or rclone print themselves stay in English.
 
-**Moving Files 0.2.0.0058:** The service accepts connections only on **127.0.0.1:29140**. A LAN call to the API no longer connects. The window still opens through the UGOS proxy after an administrator signs in.
+**Moving Files 0.2.0.0059:** The package sets `accessCtrl.isAuthRequired` to `true`, so the UGOS gateway asks for a login before the window opens. 0.2.0.0058 already accepted connections only on **127.0.0.1:29140**, but the switch inside that package was still `false`.
 
 **UGOS security update, October 2026:** Transfer Hub **0.6.40** checks local source and destination paths when a profile is saved and again immediately before every run. Each expanded route, including the path passed to `rsync`, must stay inside the selected volume after symlink resolution. `..` and symlinks that leave the volume are rejected. Packages from **0.6.36** only had part of this check. Security Hub **0.1.21** shows sign-in names in Login Track as text, not HTML. Wake & Sync **0.1.46+** sets the first app password only after the UGOS administrator who installed the app signs in. Bug reports: **Technical Support** on the app page, or `runlevel1977@posteo.de`.
 
@@ -1504,7 +1504,7 @@ Goal: Install a service not offered in the UGOS App Center — using a ready-mad
 | Uptime Kuma | 3001 | Monitoring dashboard |
 | Home Assistant | 8123 | Persistent config |
 | Syncthing | 8384 | Sync folder `/volume1/sync` |
-| Portainer | 9000 / 9443 | Docker socket access — trusted network only |
+| Portainer | 9000 / 9444 | Docker socket access — trusted network only. Host port 9444, because 9443 is the UGOS web UI. |
 
 **Common issues**
 
@@ -2146,7 +2146,7 @@ Fields:
 - Cron fields
 - Additional options
 
-**Security (from 23.8.57 / extended 23.8.69):** Saving to the NAS preflights sources/mounts and validates cron lines **before** any root write. State/runner live under **`/var/lib/ugreen-nas-admin/`**. **Backup generations** activate privately under a NAS-side lock (atomic cron enable). There is **no** automatic archive deletion — manage free space manually. Non-empty schedules ask for the same archive limit as a manual backup before they are saved. After this change, **write schedules to the NAS once**. Detected Docker writers abort the run; applications are not stopped.
+**Security (from 23.8.57 / extended 23.8.69, load and archive mode from 23.8.91):** The finished archive is mode 0640 in a directory mode 0750, group of the volume. Other NAS users cannot read the backup. **Save to NAS** writes only after **Load from NAS**. Switching language or theme requires that load again. Saving to the NAS preflights sources/mounts and validates cron lines **before** any root write. State/runner live under **`/var/lib/ugreen-nas-admin/`**. **Backup generations** activate privately under a NAS-side lock (atomic cron enable). There is **no** automatic archive deletion — manage free space manually. Non-empty schedules ask for the same archive limit as a manual backup before they are saved. After this change, **write schedules to the NAS once**. Detected Docker writers abort the run; applications are not stopped.
 
 ---
 

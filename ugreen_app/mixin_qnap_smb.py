@@ -2,6 +2,7 @@
 """Tab „NAS ↔ NAS“: Ugreen (SSH) links, zweites NAS (SMB) rechts — Zugangsdaten in Settings."""
 from __future__ import annotations
 
+import nas_utils
 import os
 import posixpath
 import shlex
@@ -47,6 +48,27 @@ class MixinQnapSmb:
                 pass
         self._n2n_peer_set_status("")
 
+    def _n2n_busy_enter(self) -> None:
+        self._n2n_smb_busy = int(getattr(self, "_n2n_smb_busy", 0) or 0) + 1
+
+    def _n2n_busy_leave(self) -> None:
+        self._n2n_smb_busy = max(0, int(getattr(self, "_n2n_smb_busy", 0) or 0) - 1)
+
+    def _n2n_start_thread(self, work) -> None:
+        """SMB-Sitzung halten, solange ein Hintergrundlauf auf die Freigabe zugreift."""
+
+        def _run() -> None:
+            self._n2n_busy_enter()
+            try:
+                work()
+            finally:
+                try:
+                    self.root.after(0, self._n2n_busy_leave)
+                except tk.TclError:
+                    self._n2n_busy_leave()
+
+        threading.Thread(target=_run, daemon=True).start()
+
     def n2n_disconnect_peer_smb(self) -> None:
         conns = getattr(self, "_n2n_smb_connected", None)
         if not conns:
@@ -66,6 +88,8 @@ class MixinQnapSmb:
         prev = getattr(self, "_n2n_prev_notebook_idx", None)
         self._n2n_prev_notebook_idx = idx
         if prev == _N2N_TAB_INDEX and idx != _N2N_TAB_INDEX:
+            if int(getattr(self, "_n2n_smb_busy", 0) or 0) > 0:
+                return
             self.n2n_disconnect_peer_smb()
 
     @staticmethod
@@ -339,7 +363,8 @@ class MixinQnapSmb:
                 ipc_unc = win_smb_peer.wnet_add_ipc_session(host, user or None, pw or None)
                 shares = win_smb_peer.net_share_enum_visible_disk_shares(host)
             except Exception as e:
-                self.root.after(0, lambda: self._n2n_peer_scan_fail(str(e)))
+                err = str(e)
+                self.root.after(0, lambda err=err: self._n2n_peer_scan_fail(err))
                 return
             finally:
                 try:
@@ -352,7 +377,7 @@ class MixinQnapSmb:
 
             self.root.after(0, lambda: self._n2n_peer_scan_done(host, user, pw, shares))
 
-        threading.Thread(target=work, daemon=True).start()
+        self._n2n_start_thread(work)
 
     def _n2n_peer_scan_fail(self, err: str) -> None:
         self._n2n_peer_set_status("")
@@ -416,11 +441,12 @@ class MixinQnapSmb:
                 unc_root = win_smb_peer.server_unc(server) + "\\" + share.replace("/", "\\")
                 entries = win_smb_peer.list_unc_directory(unc_root)
             except Exception as e:
-                self.root.after(0, lambda: self._n2n_peer_open_fail(str(e)))
+                err = str(e)
+                self.root.after(0, lambda err=err: self._n2n_peer_open_fail(err))
                 return
             self.root.after(0, lambda: self._n2n_peer_fill_dir(item, unc_root, server, share, user_l, pw_l, entries))
 
-        threading.Thread(target=work_open, daemon=True).start()
+        self._n2n_start_thread(work_open)
 
     def _n2n_peer_expand_dir(self, item: str, meta: dict) -> None:
         unc = meta["unc"]
@@ -437,11 +463,12 @@ class MixinQnapSmb:
                 self._n2n_smb_connected.add(remote)
                 entries = win_smb_peer.list_unc_directory(unc)
             except Exception as e:
-                self.root.after(0, lambda: self._n2n_peer_open_fail(str(e)))
+                err = str(e)
+                self.root.after(0, lambda err=err: self._n2n_peer_open_fail(err))
                 return
             self.root.after(0, lambda: self._n2n_peer_fill_dir(item, unc, server, share, user_l, pw_l, entries))
 
-        threading.Thread(target=work_dir, daemon=True).start()
+        self._n2n_start_thread(work_dir)
 
     def _n2n_peer_open_fail(self, err: str) -> None:
         self._n2n_peer_set_status("")
@@ -591,7 +618,7 @@ class MixinQnapSmb:
                     break
             self.root.after(0, lambda: self._n2n_after_peer_delete_many(deleted, err))
 
-        threading.Thread(target=work, daemon=True).start()
+        self._n2n_start_thread(work)
 
     def _n2n_after_peer_delete_many(self, iids: list[str], err: str) -> None:
         if err:
@@ -625,13 +652,27 @@ class MixinQnapSmb:
             preview += f"\n... +{len(paths) - 8}"
         if not messagebox.askyesno(self.t("msg.delete"), self.t("msg.delete_confirm_multi", n=len(paths), preview=preview), parent=self.root):
             return
-        for p in paths:
-            self.run_ssh_cmd(f"rm -rf {shlex.quote(p)}", True)
-        for i in sel:
+        blocked = [p for p in paths if not nas_utils.remote_user_tree_allowed(p)]
+        if blocked:
+            messagebox.showerror(
+                self.t("msg.delete"),
+                self.t("msg.delete_path_blocked", path="\n".join(blocked[:8])),
+                parent=self.root,
+            )
+            return
+        failed: list[str] = []
+        for item_id, p in zip(sel, paths):
+            res = self.run_ssh_cmd_ex(f"rm -rf -- {shlex.quote(p)}", True)
+            if not getattr(res, "ok", False):
+                failed.append(p)
+                continue
             try:
-                self.tree_n2n_ugreen.delete(i)
+                self.tree_n2n_ugreen.delete(item_id)
             except tk.TclError:
                 pass
+        if failed:
+            messagebox.showerror(self.t("msg.delete"), self.t("ssh.error"), parent=self.root)
+            return
         self.set_status(self.t("msg.delete_done_nas", n=len(paths)))
 
     def _n2n_collect_unc_upload_items(
@@ -710,7 +751,13 @@ class MixinQnapSmb:
             return
         if extensions and not self._confirm_extension_filter(extensions, match, skip):
             return
-        self._start_upload_queue(remote_dir, items, title_suffix=self.t("nas2nas.upload_peer_to_ugreen"))
+        self._n2n_busy_enter()
+        self._start_upload_queue(
+            remote_dir,
+            items,
+            title_suffix=self.t("nas2nas.upload_peer_to_ugreen"),
+            on_finished=self._n2n_busy_leave,
+        )
 
     def _n2n_open_transfer_sftp(self):
         from ugreen_app._paramiko import _paramiko
@@ -785,11 +832,7 @@ class MixinQnapSmb:
                 ssh, sftp = self._n2n_open_transfer_sftp()
                 try:
                     for remote_posix, rel in pairs:
-                        rel_os = rel.replace("/", os.sep)
-                        dst = os.path.normpath(os.path.join(dst_base, rel_os))
-                        parent = os.path.dirname(dst)
-                        if parent:
-                            os.makedirs(self._win_long_path_local(parent), exist_ok=True)
+                        dst = self._ensure_unique_dst_in_local(dst_base, rel)
                         fd, tmp = tempfile.mkstemp(prefix="n2n_", suffix=".dat")
                         os.close(fd)
                         try:
@@ -813,7 +856,7 @@ class MixinQnapSmb:
                 err = str(e)
             self.root.after(0, lambda: self._n2n_after_ugreen_to_peer(err))
 
-        threading.Thread(target=work, daemon=True).start()
+        self._n2n_start_thread(work)
 
     def _n2n_after_ugreen_to_peer(self, err: str) -> None:
         if err:

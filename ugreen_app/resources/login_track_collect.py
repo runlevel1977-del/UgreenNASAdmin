@@ -221,7 +221,8 @@ def remote_block_ip_shell(ip: str) -> str:
         "try:\n"
         "    data = json.loads(raw) if raw else []\n"
         "except Exception:\n"
-        "    data = []\n"
+        "    print('REFUSE block list is not valid JSON')\n"
+        "    sys.exit(2)\n"
         "if not isinstance(data, list):\n"
         "    print('REFUSE block list is not a JSON array')\n"
         "    sys.exit(2)\n"
@@ -289,7 +290,7 @@ def remote_collect_shell(*, days: int = 30) -> str:
         r"| grep -iE 'login|logout|/ugreen/api/.*/login|authenticate|session' | tail -n 400; "
         'echo "@@SOURCE:nas_conn@@"; '
         'ss -Htn state established 2>/dev/null '
-        r"| grep -E ':(22|80|443|445|139|2049|9999|9443|5443|5432|6379|19099)\\s' | tail -n 150; "
+        r"| grep -E ':(22|80|443|445|139|2049|9999|9443|5443|5432|6379|19099)[[:space:]]' | tail -n 150; "
         'echo "@@SOURCE:last@@"; '
         "last -n 200 2>/dev/null; "
         'echo "@@SOURCE:lastlog@@"; '
@@ -334,7 +335,7 @@ def remote_collect_shell_live(*, since_minutes: int = 5) -> str:
         r"| grep -viE 'UGR_LOGIN_BEGIN|@@SOURCE:|COMMAND=/usr/bin/bash -lc' | tail -n 120; "
         'echo "@@SOURCE:nas_conn@@"; '
         'ss -Htn state established 2>/dev/null '
-        r"| grep -E ':(22|80|443|445|139|2049|9999|9443|5443|5432|6379|19099)\\s' | tail -n 120; "
+        r"| grep -E ':(22|80|443|445|139|2049|9999|9443|5443|5432|6379|19099)[[:space:]]' | tail -n 120; "
         'echo "@@UGR_LOGIN_END@@"'
     )
 

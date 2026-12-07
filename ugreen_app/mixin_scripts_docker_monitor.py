@@ -53,6 +53,9 @@ from ugreen_app.webcam_sources import (
     WebcamSource,
     build_ffmpeg_input,
     build_ffmpeg_probe_input,
+    ffmpeg_input_via_concat,
+    ffconcat_document,
+    stream_has_userinfo,
     extract_live_url,
     is_usb_source,
     make_rtsp_source,
@@ -83,7 +86,7 @@ from ugreen_app.ugos_api_dashboard import (
 from PIL import Image, ImageTk
 
 class MixinScriptsDockerMonitor:
-    def _docker_state_snapshot(self, name: str):
+    def _docker_state_snapshot(self, name: str, *, runner=None):
         qn = shlex.quote(name)
         marker = "__UG_DOCKER_STATE__:"
         cmd = (
@@ -91,7 +94,8 @@ class MixinScriptsDockerMonitor:
             "'{{.State.Running}}|{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}|{{.Config.Image}}|{{.Image}}' "
             f"{qn}; rc=$?; echo {marker}$rc"
         )
-        out = self.run_ssh_cmd(cmd + " 2>&1", True, update_status=False) or ""
+        run = runner or self.run_ssh_cmd
+        out = run(cmd + " 2>&1", True, update_status=False) or ""
         rc = 1
         data = ""
         for ln in str(out).splitlines():
@@ -116,11 +120,11 @@ class MixinScriptsDockerMonitor:
             "image_id": image_id,
         }
 
-    def _docker_wait_healthy(self, name: str, timeout_s: int = 45):
+    def _docker_wait_healthy(self, name: str, timeout_s: int = 45, *, runner=None):
         start = time.time()
         last = None
         while (time.time() - start) < max(3, timeout_s):
-            snap = self._docker_state_snapshot(name)
+            snap = self._docker_state_snapshot(name, runner=runner)
             if snap is None:
                 return False, "unknown"
             last = snap.get("health", "none")
@@ -454,7 +458,10 @@ class MixinScriptsDockerMonitor:
             if not ok:
                 return
         cmd = f"docker {action} " + " ".join(shlex.quote(x) for x in names)
-        self.run_ssh_cmd(cmd, True)
+        result = self.run_ssh_cmd_ex(cmd, True)
+        if not getattr(result, "ok", False):
+            messagebox.showerror(self.t("msg.docker_admin"), (result.output or "").strip()[:1500] or self.t("ssh.error"))
+            return
         self.root.after(1000, self.refresh_docker_list)
 
     def docker_update_selected(self):
@@ -487,6 +494,31 @@ class MixinScriptsDockerMonitor:
                 self.t("docker.update_skipped_excluded", n=len(skipped), names=", ".join(skipped[:8])) + "\n",
             )
         continue_on_error = bool(getattr(self, "var_docker_update_continue_on_error", tk.BooleanVar(value=False)).get())
+        upd_host = self.entry_ip.get().strip()
+        upd_user = self.entry_user.get()
+        upd_pw = self._get_effective_ssh_password()
+        upd_auth = self._ssh_auth_payload()
+        upd_mgr = nas_ssh.SSHManager()
+
+        def _upd_run(cmd, use_sudo=False, *, update_status=True, long_running=False, command_timeout=None):
+            limit = command_timeout if command_timeout is not None else 3600
+            return upd_mgr.run(
+                upd_host,
+                upd_user,
+                upd_pw,
+                cmd,
+                ssh_port=upd_auth["ssh_port"],
+                ssh_use_key=upd_auth["ssh_use_key"],
+                ssh_key_path=upd_auth["ssh_key_path"],
+                ssh_key_passphrase=upd_auth["ssh_key_passphrase"],
+                use_sudo=use_sudo,
+                command_timeout=limit,
+                set_status=None,
+                status_connected="",
+                status_failed="",
+                error_message_fmt="{e}",
+                timeout_message="timed out",
+            )
 
         def worker():
             total = len(names)
@@ -495,7 +527,7 @@ class MixinScriptsDockerMonitor:
             for idx, name in enumerate(names, start=1):
                 step_start = time.time()
                 qname = shlex.quote(name)
-                pre = self._docker_state_snapshot(name)
+                pre = self._docker_state_snapshot(name, runner=_upd_run)
                 if pre is None:
                     def apply_pre_fail(i=idx, n=total, nm=name):
                         self.docker_log_view.insert(
@@ -517,8 +549,10 @@ class MixinScriptsDockerMonitor:
                     f"{qname}"
                 )
                 marker = "__UG_DOCKER_UPDATE_RC__:"
-                wrapped = f"{cmd_base}; rc=$?; echo {marker}$rc"
-                out = self.run_ssh_cmd(wrapped + " 2>&1", True, update_status=False) or ""
+                wrapped = f"( {cmd_base} ) 2>&1; rc=$?; echo {marker}$rc"
+                out = _upd_run(
+                    wrapped, True, update_status=False, long_running=True, command_timeout=3600
+                ) or ""
                 txt = str(out)
                 rc = 1
                 body_lines = []
@@ -534,7 +568,7 @@ class MixinScriptsDockerMonitor:
                 txt_body = "\n".join(body_lines).strip()
                 failed = rc != 0
 
-                post = self._docker_state_snapshot(name)
+                post = self._docker_state_snapshot(name, runner=_upd_run)
                 verify_ok = True
                 verify_note = []
                 if post is None:
@@ -548,7 +582,7 @@ class MixinScriptsDockerMonitor:
                     # Healthcheck: falls vorhanden, auf healthy warten.
                     pre_h = pre.get("health", "none")
                     if pre_h != "none":
-                        ok_h, h = self._docker_wait_healthy(name, timeout_s=45)
+                        ok_h, h = self._docker_wait_healthy(name, timeout_s=45, runner=_upd_run)
                         if not ok_h:
                             verify_ok = False
                             verify_note.append(self.t("docker.update_verify_bad_health", health=h))
@@ -563,7 +597,9 @@ class MixinScriptsDockerMonitor:
                 failed = failed or (not verify_ok)
                 elapsed = int(time.time() - step_start)
 
-                def apply_step(i=idx, n=total, nm=name, log=txt_body, code=rc, notes=verify_note, sec=elapsed):
+                pre_snap = dict(pre) if isinstance(pre, dict) else {}
+
+                def apply_step(i=idx, n=total, nm=name, log=txt_body, code=rc, notes=list(verify_note), sec=elapsed, pre=pre_snap):
                     pre_line = self.t(
                         "docker.update_pre_state_line",
                         running=("yes" if pre.get("running") else "no"),
@@ -634,14 +670,20 @@ class MixinScriptsDockerMonitor:
         self.docker_log_view.delete("1.0", tk.END)
         self.docker_log_view.insert("1.0", self.t("docker.log_stopping_all") + "\n")
 
-        res = self.run_ssh_cmd("docker ps -q", True)
-        ids = [x.strip() for x in res.splitlines() if x.strip()]
+        listed = self.run_ssh_cmd_ex("docker ps -q", True)
+        if not getattr(listed, "ok", False) or nas_utils.looks_like_ssh_error_output(listed.output or ""):
+            messagebox.showerror(self.t("msg.docker_admin"), (listed.output or "").strip()[:1500] or self.t("ssh.error"))
+            return
+        ids = [x.strip() for x in (listed.output or "").splitlines() if re.fullmatch(r"[0-9a-fA-F]{12,64}", x.strip())]
         if not ids:
             self.docker_log_view.insert(tk.END, self.t("msg.docker_no_running") + "\n")
             messagebox.showinfo(self.t("msg.docker_admin"), self.t("msg.docker_no_running"))
             return
 
-        out = self.run_ssh_cmd(f"docker stop {' '.join(ids)}", True)
+        stopped = self.run_ssh_cmd_ex(f"docker stop {' '.join(ids)}", True)
+        out = stopped.output or ""
+        if not getattr(stopped, "ok", False):
+            messagebox.showerror(self.t("msg.docker_admin"), out.strip()[:1500] or self.t("ssh.error"))
         if out:
             self.docker_log_view.insert(tk.END, out)
 
@@ -928,14 +970,38 @@ class MixinScriptsDockerMonitor:
         except Exception:
             return 0
 
-    def run_ssh_cmd(self, cmd, use_sudo=False, *, update_status=True, long_running=False, command_timeout=None):
-        auth = self._ssh_auth_payload()
-        if command_timeout is None:
-            command_timeout = self._get_ssh_long_timeout() if long_running else self._get_ssh_cmd_timeout()
-        return self._ssh_mgr.run(
+    def _ssh_capture_conn(self) -> tuple:
+        """Read connection widgets. Call this on the UI thread."""
+        return (
             self.entry_ip.get(),
             self.entry_user.get(),
             self._get_effective_ssh_password(),
+            self._ssh_auth_payload(),
+        )
+
+    def _ssh_bind_thread(self, snap: tuple) -> None:
+        """Use a UI-thread snapshot for SSH calls on this worker thread."""
+        tls = getattr(self, "_ssh_tls", None)
+        if tls is None:
+            self._ssh_tls = threading.local()
+            tls = self._ssh_tls
+        tls.snap = snap
+
+    def _ssh_conn_now(self) -> tuple:
+        tls = getattr(self, "_ssh_tls", None)
+        snap = getattr(tls, "snap", None) if tls is not None else None
+        if isinstance(snap, tuple) and len(snap) == 4:
+            return snap
+        return self._ssh_capture_conn()
+
+    def run_ssh_cmd(self, cmd, use_sudo=False, *, update_status=True, long_running=False, command_timeout=None):
+        host, user, password, auth = self._ssh_conn_now()
+        if command_timeout is None:
+            command_timeout = self._get_ssh_long_timeout() if long_running else self._get_ssh_cmd_timeout()
+        return self._ssh_mgr.run(
+            host,
+            user,
+            password,
             cmd,
             ssh_port=auth["ssh_port"],
             ssh_use_key=auth["ssh_use_key"],
@@ -950,14 +1016,14 @@ class MixinScriptsDockerMonitor:
             timeout_message=self.t("ssh.timeout"),
         )
 
-    def run_ssh_cmd_ex(self, cmd, use_sudo=False, *, update_status=True, long_running=False, command_timeout=None) -> nas_ssh.SSHRunResult:
-        auth = self._ssh_auth_payload()
+    def run_ssh_cmd_ex(self, cmd, use_sudo=False, *, update_status=True, long_running=False, command_timeout=None, keep_tail=False) -> nas_ssh.SSHRunResult:
+        host, user, password, auth = self._ssh_conn_now()
         if command_timeout is None:
             command_timeout = self._get_ssh_long_timeout() if long_running else self._get_ssh_cmd_timeout()
         return self._ssh_mgr.run_ex(
-            self.entry_ip.get(),
-            self.entry_user.get(),
-            self._get_effective_ssh_password(),
+            host,
+            user,
+            password,
             cmd,
             ssh_port=auth["ssh_port"],
             ssh_use_key=auth["ssh_use_key"],
@@ -970,6 +1036,7 @@ class MixinScriptsDockerMonitor:
             status_failed=self.t("status.ssh_failed"),
             error_message_fmt=self.t("ssh.error"),
             timeout_message=self.t("ssh.timeout"),
+            keep_tail=keep_tail,
         )
 
     def add_grid_field(self, parent, label, default, col, is_pwd=False, row=0, width=16, *, justify="center", padx=5):
@@ -1365,7 +1432,10 @@ class MixinScriptsDockerMonitor:
         dhcp_l = self.t("dash.net_mode_dhcp")
         qi = shlex.quote(iface)
 
+        net_snap = self._ssh_capture_conn()
+
         def worker_dhcp():
+            self._ssh_bind_thread(net_snap)
             inner = (
                 f"PATH=/sbin:/usr/sbin:/bin:/usr/bin; "
                 f"if command -v dhclient >/dev/null 2>&1; then "
@@ -1374,14 +1444,16 @@ class MixinScriptsDockerMonitor:
                 f"dhcpcd -k {qi} 2>/dev/null; dhcpcd {qi}; "
                 f"else echo 'no dhclient/dhcpcd'; exit 1; fi"
             )
-            out = self.run_ssh_cmd(inner, use_sudo=True, update_status=True) or ""
+            out = self.run_ssh_cmd(inner, use_sudo=True, update_status=False) or ""
             msg = self.t("dash.net_apply_out", out=str(out)[:8000])
             self.root.after(0, lambda m=msg: messagebox.showinfo(self.t("tab.dashboard"), m))
 
+        raw_ip = ip_e.get().strip() if ip_e else ""
+        raw_pfx = pfx_e.get().strip() if pfx_e else "24"
+        raw_gw = gw_e.get().strip() if gw_e else ""
+
         def worker_static():
-            raw_ip = ip_e.get().strip() if ip_e else ""
-            raw_pfx = pfx_e.get().strip() if pfx_e else "24"
-            raw_gw = gw_e.get().strip() if gw_e else ""
+            self._ssh_bind_thread(net_snap)
             try:
                 pfx_i = max(1, min(32, int(raw_pfx)))
             except ValueError:
@@ -1410,7 +1482,7 @@ class MixinScriptsDockerMonitor:
                     f"ip -4 route replace default via {qgw} dev {qi} 2>/dev/null || "
                     f"ip -4 route add default via {qgw} dev {qi}; "
                 )
-            out = self.run_ssh_cmd(inner, use_sudo=True, update_status=True) or ""
+            out = self.run_ssh_cmd(inner, use_sudo=True, update_status=False) or ""
             msg = self.t("dash.net_apply_out", out=str(out)[:8000])
             self.root.after(0, lambda m=msg: messagebox.showinfo(self.t("tab.dashboard"), m))
 
@@ -1850,10 +1922,7 @@ class MixinScriptsDockerMonitor:
     @staticmethod
     def _dash_fan_ssh_err(res: str) -> bool:
         low = (res or "").lower()
-        return any(
-            s in low
-            for s in ("fehler bei ssh", "ssh failed", "timed out", "connection refused", "permission denied")
-        ) or ("fehler" in low and "ssh" in low)
+        return nas_utils.looks_like_ssh_error_output(res or "") or "permission denied" in low
 
     def _dash_fan_run_sudo_inner(
         self,
@@ -2027,12 +2096,8 @@ class MixinScriptsDockerMonitor:
         self.run_ssh_cmd(f"chmod 755 {shlex.quote(self.DASH_FAN_REMOTE_BOOT_SH)}", True, update_status=False)
 
         cron_path = getattr(self, "stable_cron_path", "/etc/cron.d/papa_jobs")
-        try:
-            raw = self.run_ssh_cmd(f"cat {shlex.quote(cron_path)}", True, update_status=False)
-        except Exception:
-            raw = ""
-        low = (raw or "").lower()
-        if raw and not any(s in low for s in ("fehler bei ssh", "ssh failed", "timed out", "connection refused")) and len(raw.strip()) > 5:
+        raw = self._read_stable_cron_raw()
+        if raw and len(raw.strip()) > 5:
             san = self._sanitize_stable_cron_text(raw) if hasattr(self, "_sanitize_stable_cron_text") else (raw or "")
             block_pat = re.compile(
                 rf"{re.escape(self.DASH_FAN_BOOT_BEGIN)}\s*\n.*?{re.escape(self.DASH_FAN_BOOT_END)}\s*\n?",
@@ -2041,13 +2106,15 @@ class MixinScriptsDockerMonitor:
             san = block_pat.sub("", san).rstrip()
             boot_line = f"@reboot root sleep 65 && /bin/bash {self.DASH_FAN_REMOTE_BOOT_SH}"
             new_cron = san + "\n\n" + self.DASH_FAN_BOOT_BEGIN + "\n" + boot_line + "\n" + self.DASH_FAN_BOOT_END + "\n"
-            if self.write_root_file(cron_path, new_cron.strip() + "\n"):
-                self.run_ssh_cmd(
-                    "/etc/init.d/cron restart 2>/dev/null || service cron restart 2>/dev/null || true",
-                    True,
-                    update_status=False,
-                )
-        return True
+            if not self.write_root_file(cron_path, new_cron.strip() + "\n"):
+                return False
+            self.run_ssh_cmd(
+                "/etc/init.d/cron restart 2>/dev/null || service cron restart 2>/dev/null || true",
+                True,
+                update_status=False,
+            )
+            return True
+        return False
 
     def _dash_fan_curves_load_all(self) -> dict[str, dict]:
         dash = dict(self._load_app_settings().get("dashboard") or {})
@@ -2113,13 +2180,9 @@ class MixinScriptsDockerMonitor:
         return True
 
     def _dash_fan_remove_curve_from_nas(self, *, update_cron: bool = True) -> None:
-        cron_path = getattr(self, "stable_cron_path", "/etc/cron.d/papa_jobs")
         if update_cron:
-            try:
-                raw = self.run_ssh_cmd(f"cat {shlex.quote(cron_path)}", True, update_status=False)
-            except Exception:
-                raw = ""
-            if raw and not self._dash_fan_ssh_err(raw):
+            raw = self._read_stable_cron_raw()
+            if raw:
                 new_cron = self._dash_fan_strip_cron_block(raw, CURVE_CRON_BEGIN, CURVE_CRON_END)
                 self._dash_fan_write_cron_file(new_cron)
         state_rm = " ".join(shlex.quote(p) for p in self._dash_fan_curve_state_paths())
@@ -2130,13 +2193,9 @@ class MixinScriptsDockerMonitor:
         )
 
     def _dash_fan_remove_boot_from_nas(self, *, update_cron: bool = True) -> None:
-        cron_path = getattr(self, "stable_cron_path", "/etc/cron.d/papa_jobs")
         if update_cron:
-            try:
-                raw = self.run_ssh_cmd(f"cat {shlex.quote(cron_path)}", True, update_status=False)
-            except Exception:
-                raw = ""
-            if raw and not self._dash_fan_ssh_err(raw):
+            raw = self._read_stable_cron_raw()
+            if raw:
                 new_cron = self._dash_fan_strip_cron_block(raw, self.DASH_FAN_BOOT_BEGIN, self.DASH_FAN_BOOT_END)
                 self._dash_fan_write_cron_file(new_cron)
         self.run_ssh_cmd(
@@ -2172,11 +2231,8 @@ class MixinScriptsDockerMonitor:
         curves = self._dash_fan_curves_load_all()
         self.run_ssh_cmd("mkdir -p /volume1/scripts", True, update_status=False)
         cron_path = getattr(self, "stable_cron_path", "/etc/cron.d/papa_jobs")
-        try:
-            raw = self.run_ssh_cmd(f"cat {shlex.quote(cron_path)}", True, update_status=False)
-        except Exception:
-            raw = ""
-        if not raw or self._dash_fan_ssh_err(raw) or len((raw or "").strip()) < 5:
+        raw = self._read_stable_cron_raw()
+        if not raw or len(raw.strip()) < 5:
             return False
 
         if not any_curve_enabled(curves, devices):
@@ -2506,9 +2562,13 @@ class MixinScriptsDockerMonitor:
             else:
                 live_target_lbl.config(text=self.t("dash.fan_curve_live_target_na"))
 
+        poll_gen = {"n": 0}
+
         def _poll_live() -> None:
             if not preview_alive["on"]:
                 return
+            poll_gen["n"] += 1
+            token = poll_gen["n"]
 
             def work():
                 sensor = sensor_var.get()
@@ -2521,7 +2581,7 @@ class MixinScriptsDockerMonitor:
                     data = self._dash_fan_curve_parse_preview_raw(raw, fan_id)
 
                 def ui():
-                    if not preview_alive["on"]:
+                    if token != poll_gen["n"] or not preview_alive["on"]:
                         return
                     try:
                         if not win.winfo_exists():
@@ -2613,12 +2673,8 @@ class MixinScriptsDockerMonitor:
         if not self._danger_gate():
             return
         ft = self._dash_fan_tile_labels()
-        cron_path = getattr(self, "stable_cron_path", "/etc/cron.d/papa_jobs")
-        try:
-            raw = self.run_ssh_cmd(f"cat {shlex.quote(cron_path)}", True, update_status=False)
-        except Exception:
-            raw = ""
-        if raw and not self._dash_fan_ssh_err(raw):
+        raw = self._read_stable_cron_raw()
+        if raw:
             new_cron = self._dash_fan_strip_cron_block(
                 self._dash_fan_strip_cron_block(raw, self.DASH_FAN_BOOT_BEGIN, self.DASH_FAN_BOOT_END),
                 CURVE_CRON_BEGIN,
@@ -2724,8 +2780,15 @@ class MixinScriptsDockerMonitor:
                 stdin.close()
             except Exception:
                 pass
-        out_b = stdout.read() or b""
-        err_b = stderr.read() or b""
+        try:
+            stdout.channel.settimeout(45)
+        except Exception:
+            pass
+        try:
+            out_b = stdout.read() or b""
+            err_b = stderr.read() or b""
+        except Exception as exc:
+            return f"timed out: {exc}"
         try:
             code = stdout.channel.recv_exit_status()
         except Exception:
@@ -3480,7 +3543,7 @@ class MixinScriptsDockerMonitor:
             return
         if w <= 1:
             try:
-                self.after_idle(lambda: self._dash_disk_sync_wrap_labels())
+                self.root.after_idle(lambda: self._dash_disk_sync_wrap_labels())
             except tk.TclError:
                 pass
             return
@@ -3526,7 +3589,7 @@ class MixinScriptsDockerMonitor:
             self._dash_disk_sparks = sparks
             self._dash_disk_detail_labels = details
             try:
-                self.after_idle(lambda: self._dash_disk_sync_wrap_labels())
+                self.root.after_idle(lambda: self._dash_disk_sync_wrap_labels())
             except tk.TclError:
                 pass
             self._dashboard_metrics_touch_scrollregion()
@@ -3579,7 +3642,7 @@ class MixinScriptsDockerMonitor:
         self._dash_disk_sparks = sparks
         self._dash_disk_detail_labels = details
         try:
-            self.after_idle(lambda: self._dash_disk_sync_wrap_labels())
+            self.root.after_idle(lambda: self._dash_disk_sync_wrap_labels())
         except tk.TclError:
             pass
         self._dashboard_metrics_touch_scrollregion()
@@ -3983,8 +4046,12 @@ class MixinScriptsDockerMonitor:
                 )
             except Exception:
                 return
+            self._dash_live_gen = int(getattr(self, "_dash_live_gen", 0) or 0) + 1
+            generation = self._dash_live_gen
             self.is_monitoring = True
-            threading.Thread(target=self.dashboard_monitor_loop, daemon=True).start()
+            threading.Thread(
+                target=self.dashboard_monitor_loop, args=(generation,), daemon=True
+            ).start()
 
     def stop_dashboard_live(self):
         self.is_monitoring = False
@@ -3998,7 +4065,7 @@ class MixinScriptsDockerMonitor:
     def toggle_monitor(self):
         """Früher: manueller Start/Stop — Live-Daten nur noch automatisch auf dem Dashboard."""
 
-    def dashboard_monitor_loop(self):
+    def dashboard_monitor_loop(self, generation: int | None = None):
         ssh = None
         last_idle, last_total = 0, 0
         last_iface_counters: dict[str, tuple[int, int]] = {}
@@ -4119,7 +4186,9 @@ echo "$max"
             ugos_tick = 0
             slow_keep = {3: "", 5: "[]\n", 6: "[]\n", 7: "", 8: "", 9: ""}
             last_net_mono = 0.0
-            while self.is_monitoring:
+            while self.is_monitoring and (
+                generation is None or generation == getattr(self, "_dash_live_gen", generation)
+            ):
                 ugos_tick += 1
                 do_slow = ugos_tick == 1 or ugos_tick % 5 == 0
                 if ugos_tick == 1 or ugos_tick % 8 == 0:
@@ -4947,7 +5016,7 @@ echo "$max"
         sources = self._webcam_scan_usb_sources() + self._webcam_scan_ugos_sources() + manual
         self._webcam_apply_source_list(combo_dev, sources)
         combo_dev.set(src.label)
-        self._webcam_log(f"✅ {self.t('webcam.rtsp_added')}: {src.meta.get('url', '')}")
+        self._webcam_log(f"✅ {self.t('webcam.rtsp_added')}: {src.label}")
 
     def _webcam_scan_devices(self, combo_dev):
         self._webcam_log(self.t("webcam.scan_running"))
@@ -5101,8 +5170,38 @@ echo "$max"
             "else CODEC='-c:v mpeg4 -q:v 4'; fi"
         )
 
+    def _webcam_secret_input(self, src: WebcamSource, stream_url: str, save_dir: str) -> str | None:
+        """Stage an RTSP URL that contains a password into a mode-600 ffconcat file."""
+        if src.kind == "usb":
+            return None
+        url = (stream_url or "").strip() or str(src.meta.get("url") or src.meta.get("rtsp_url") or "")
+        if not stream_has_userinfo(url):
+            return None
+        folder = (save_dir or "/tmp").strip().rstrip("/") or "/tmp"
+        path = folder + "/.ugna-stream.ffconcat"
+        auth = self._ssh_auth_payload()
+        ok, err = self._ssh_mgr.write_remote_file_user(
+            self.entry_ip.get(),
+            self.entry_user.get(),
+            self._get_effective_ssh_password(),
+            ffconcat_document(url).encode("utf-8"),
+            path,
+            chmod_mode="600",
+            ssh_port=auth["ssh_port"],
+            ssh_use_key=auth["ssh_use_key"],
+            ssh_key_path=auth["ssh_key_path"],
+            ssh_key_passphrase=auth["ssh_key_passphrase"],
+        )
+        if not ok:
+            raise ValueError(err or "stream file")
+        return ffmpeg_input_via_concat(path)
+
     def _webcam_preflight(self, src: WebcamSource, save_dir: str, *, stream_url: str = "") -> dict:
-        cmd = preflight_shell(src, save_dir, stream_url=stream_url)
+        try:
+            staged = self._webcam_secret_input(src, stream_url, save_dir)
+        except ValueError as exc:
+            return {"ok_user": False, "ok_root": False, "msg": str(exc)}
+        cmd = preflight_shell(src, save_dir, stream_url=stream_url, probe_input=staged or "")
         out = self.run_ssh_cmd(cmd, False, update_status=False) or ""
         out_root = self.run_ssh_cmd(cmd, True, update_status=False) or ""
         return parse_preflight_output(str(out), str(out_root), network=src.kind != "usb")
@@ -5169,7 +5268,8 @@ echo "$max"
         if is_usb_source(src):
             pre = self._webcam_controls_cmd(str(src.meta.get("dev") or ""), ctl) + " >/dev/null 2>&1 ; "
         try:
-            ff_in = build_ffmpeg_input(src, fps=fps, res=res, stream_url=stream_url)
+            staged = self._webcam_secret_input(src, stream_url, save_dir)
+            ff_in = staged or build_ffmpeg_input(src, fps=fps, res=res, stream_url=stream_url)
         except ValueError as e:
             self._webcam_status(self.t("webcam.status_selftest_fail"))
             self._webcam_log(f"❌ {e}")
@@ -5261,7 +5361,8 @@ echo "$max"
             if src.kind == "ugos":
                 self._webcam_log(self.t("webcam.resolving_stream"))
                 stream_url = self._webcam_resolve_stream_url(src)
-            ff_in = build_ffmpeg_input(src, fps=fps, res=res, stream_url=stream_url)
+            staged = self._webcam_secret_input(src, stream_url, "/tmp")
+            ff_in = staged or build_ffmpeg_input(src, fps=fps, res=res, stream_url=stream_url)
         except (UgosApiError, ValueError) as e:
             messagebox.showwarning(self.t("webcam.title"), str(e))
             return
@@ -5279,13 +5380,14 @@ echo "$max"
         if w is None:
             return
         w._webcam_preview_stop = threading.Event()
+        stop_ev = w._webcam_preview_stop
         self._webcam_log(f"▶️ Live preview start: {src.label} @ {res} {fps}fps")
         usb_dev = str(src.meta.get("dev") or "") if is_usb_source(src) else ""
 
         def worker():
             pk = _paramiko()
             ssh = None
-            while not w._webcam_preview_stop.is_set():
+            while not stop_ev.is_set():
                 if ssh is None:
                     ssh = pk.SSHClient()
                     self._prepare_ssh_client(ssh, preview_host, preview_connect.get("port"))
@@ -5363,7 +5465,8 @@ echo "$max"
     ) -> str:
         qdir = shlex.quote(save_dir.rstrip("/"))
         qdur = shlex.quote(dur)
-        ff_in = build_ffmpeg_input(src, fps=fps, res=res, stream_url=stream_url)
+        staged = self._webcam_secret_input(src, stream_url, save_dir)
+        ff_in = staged or build_ffmpeg_input(src, fps=fps, res=res, stream_url=stream_url)
         pre = ""
         if is_usb_source(src):
             pre = self._webcam_controls_cmd(str(src.meta.get("dev") or ""), ctl) + " >/dev/null 2>&1 ; "
@@ -5427,10 +5530,36 @@ echo "$max"
         self._webcam_preview_stop()
         self._webcam_status(self.t("webcam.status_recording"))
         self._webcam_log(f"🎬 Start recording now: {src.label} -> {save_dir}")
+        rec_host = self.entry_ip.get().strip()
+        rec_user = self.entry_user.get()
+        rec_pw = self._get_effective_ssh_password()
+        rec_auth = self._ssh_auth_payload()
+        rec_mgr = nas_ssh.SSHManager()
 
         def worker():
-            # Kein sudo nötig, solange User Zugriff auf /dev/videoX hat (Gruppe video).
-            out = self.run_ssh_cmd(cmd + " 2>&1", False, update_status=False)
+            # Eigene SSH-Sitzung: die Aufnahme blockiert nicht die übrigen SSH-Befehle der Oberfläche.
+            record_limit = 180
+            try:
+                record_limit = max(180, int(dur) + 120)
+            except (TypeError, ValueError):
+                record_limit = 180
+            out = rec_mgr.run(
+                rec_host,
+                rec_user,
+                rec_pw,
+                "( " + cmd + " ) 2>&1",
+                ssh_port=rec_auth["ssh_port"],
+                ssh_use_key=rec_auth["ssh_use_key"],
+                ssh_key_path=rec_auth["ssh_key_path"],
+                ssh_key_passphrase=rec_auth["ssh_key_passphrase"],
+                use_sudo=False,
+                command_timeout=record_limit,
+                set_status=None,
+                status_connected="",
+                status_failed="",
+                error_message_fmt="{e}",
+                timeout_message="timed out",
+            )
             txt = str(out or "")
             out_file = ""
             for line in txt.splitlines():
@@ -5485,12 +5614,15 @@ echo "$max"
         )
         marker = "# Job (Webcam): webcam_record"
         cron_line = f"{m} {h} * * * root /bin/bash -lc {shlex.quote(cmd)}"
-        curr = ""
         try:
-            curr = self._sanitize_stable_cron_text(self.run_ssh_cmd(f"cat {self.stable_cron_path}", True))
+            curr = self._read_stable_cron_raw()
         except Exception:
-            curr = ""
-        lines = [l.rstrip() for l in (curr or "").splitlines() if l.strip() and ("webcam_record" not in l and "Job (Webcam)" not in l)]
+            curr = None
+        if curr is None:
+            self._webcam_log("❌ Failed to read cron.")
+            return
+        cron_line = cron_line.replace("%", "\\%")
+        lines = [l.rstrip() for l in curr.splitlines() if l.strip() and ("webcam_record" not in l and "Job (Webcam)" not in l)]
         lines.append(f"{marker}\n{cron_line}")
         content = "\n".join(lines)
         ok = False
@@ -5508,6 +5640,8 @@ echo "$max"
             res = self.run_ssh_cmd("ls /volume1/scripts/", update_status=update_status)
         else:
             res = ssh_output
+        if nas_utils.looks_like_ssh_error_output(res or ""):
+            return
         self.script_listbox.delete(0, tk.END)
         for f in res.splitlines():
             if f and "ls:" not in f:

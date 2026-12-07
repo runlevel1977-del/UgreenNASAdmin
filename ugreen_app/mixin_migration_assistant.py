@@ -120,7 +120,9 @@ class MixinMigrationAssistant:
 
     def _migration_run_preflight(self, scenario: str, src: str, dst: str, remote_host: str, remote_user: str):
         script = self._migration_preflight_shell(scenario, src, dst, remote_host, remote_user)
-        res = self.run_ssh_cmd_ex(f"bash -lc {shlex.quote(script)}", True, update_status=False, command_timeout=90)
+        res = self.run_ssh_cmd_ex(
+            f"bash -lc {shlex.quote(script)}", True, update_status=False, command_timeout=1800, long_running=True
+        )
         ok, lines = self._migration_parse_preflight(scenario, res.output)
         if not res.ok and not res.timed_out and not res.connection_error:
             ok = False
@@ -163,7 +165,7 @@ class MixinMigrationAssistant:
             "# Before live run: snapshot/backup, stop Docker if needed, verify dry-run.\n"
             "set -euo pipefail\n\n"
         )
-        header = header_de if str(getattr(self, "lang", "de") or "de").startswith("de") else header_en
+        header = header_de if str(getattr(self, "ui_lang", "de") or "de").startswith("de") else header_en
 
         if scenario == "volume":
             body = (
@@ -334,18 +336,26 @@ class MixinMigrationAssistant:
                 return
             _set_busy(True)
             self.set_status(self.t("migration.preflight_running"))
+            scenario_v = var_scenario.get()
+            src_v = ent_src.get()
+            dst_v = ent_dst.get()
+            host_v = ent_host.get()
+            user_v = ent_user.get()
+
+            pf_snap = self._ssh_capture_conn()
 
             def worker():
+                self._ssh_bind_thread(pf_snap)
                 err = None
                 pf_res = ok = False
                 lines: list[str] = []
                 try:
                     _pf_ssh, ok, lines = self._migration_run_preflight(
-                        var_scenario.get(),
-                        ent_src.get(),
-                        ent_dst.get(),
-                        ent_host.get(),
-                        ent_user.get(),
+                        scenario_v,
+                        src_v,
+                        dst_v,
+                        host_v,
+                        user_v,
                     )
                 except Exception as ex:
                     err = str(ex)
@@ -353,6 +363,14 @@ class MixinMigrationAssistant:
                 def done():
                     _set_busy(False)
                     self.set_status(self.t("status.ready"))
+                    try:
+                        alive = bool(cw.winfo_exists())
+                    except tk.TclError:
+                        alive = False
+                    if not alive:
+                        if err:
+                            self.log(str(err))
+                        return
                     if err:
                         messagebox.showerror(cw.title(), err, parent=cw)
                         return
@@ -381,7 +399,10 @@ class MixinMigrationAssistant:
             _set_busy(True)
             self.set_status(self.t("migration.saving"))
 
+            save_snap = self._ssh_capture_conn()
+
             def worker():
+                self._ssh_bind_thread(save_snap)
                 err = None
                 try:
                     r1 = self.run_ssh_cmd_ex("mkdir -p /volume1/scripts", True, update_status=False)
@@ -401,6 +422,14 @@ class MixinMigrationAssistant:
                 def done():
                     _set_busy(False)
                     self.set_status(self.t("status.ready"))
+                    try:
+                        alive = bool(cw.winfo_exists())
+                    except tk.TclError:
+                        alive = False
+                    if not alive:
+                        if err:
+                            self.log(str(err))
+                        return
                     if err:
                         messagebox.showerror(cw.title(), err, parent=cw)
                     else:
@@ -433,18 +462,32 @@ class MixinMigrationAssistant:
 
             _set_busy(True)
             self.set_status(self.t("migration.running"))
+            scenario_v = var_scenario.get()
+            src_v = ent_src.get()
+            dst_v = ent_dst.get()
+            host_v = ent_host.get()
+            user_v = ent_user.get()
+
+            def _dialog_open() -> bool:
+                try:
+                    return bool(cw.winfo_exists())
+                except tk.TclError:
+                    return False
+
+            run_snap = self._ssh_capture_conn()
 
             def worker():
+                self._ssh_bind_thread(run_snap)
                 err = None
                 pf_lines: list[str] = []
                 res_out = ""
                 try:
                     _pf_ssh, pf_ok, pf_lines = self._migration_run_preflight(
-                        var_scenario.get(),
-                        ent_src.get(),
-                        ent_dst.get(),
-                        ent_host.get(),
-                        ent_user.get(),
+                        scenario_v,
+                        src_v,
+                        dst_v,
+                        host_v,
+                        user_v,
                     )
                     if not pf_ok:
                         err = self.t("migration.preflight_fail")
@@ -454,6 +497,7 @@ class MixinMigrationAssistant:
                             True,
                             update_status=False,
                             long_running=True,
+                            keep_tail=True,
                         )
                         res_out = res.output or ""
                         if not res.ok:
@@ -467,6 +511,10 @@ class MixinMigrationAssistant:
                 def done():
                     _set_busy(False)
                     self.set_status(self.t("status.ready"))
+                    if not _dialog_open():
+                        if err:
+                            self.log(str(err))
+                        return
                     if pf_lines:
                         _append_log("\n\n=== " + self.t("migration.preflight_title") + " ===\n")
                         _append_log("\n".join(f"• {ln}" for ln in pf_lines) + "\n")

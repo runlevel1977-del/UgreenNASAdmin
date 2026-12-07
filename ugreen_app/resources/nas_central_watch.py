@@ -110,14 +110,10 @@ def _raid_suspicious(mdstat: str) -> tuple[bool, str]:
     if "degraded" in low or "fault" in low or "failed" in low:
         return True, mdstat[:900]
     for line in mdstat.splitlines():
-        if "[" in line and "]" in line and ("active" in line or "raid" in line.lower() or line.strip().startswith("md")):
-            try:
-                a = line.index("[")
-                b = line.index("]", a)
-                bracket = line[a : b + 1]
-            except ValueError:
-                continue
-            if "_" in bracket and "bitmap" not in line.lower():
+        if "bitmap" in line.lower():
+            continue
+        for bracket in re.findall(r"\[[^\]]*\]", line):
+            if "_" in bracket:
                 return True, mdstat[:900]
     return False, ""
 

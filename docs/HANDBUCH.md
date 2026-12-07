@@ -1218,7 +1218,7 @@ Die Kontextmenüs sind gleichwertige Aktionsauslöser zu Toolbar-Buttons, nicht 
 ### 28.3 Kontextmenüs
 
 - Upload zur Gegenseite
-- Löschen auf aktueller Seite
+- Löschen auf aktueller Seite. Auf der UGREEN-Seite nur unter einem Volume, Home oder externen Laufwerk. Schlägt das Löschen fehl, bleibt der Eintrag stehen.
 
 ---
 
@@ -1237,7 +1237,7 @@ Die Kontextmenüs sind gleichwertige Aktionsauslöser zu Toolbar-Buttons, nicht 
 4. Transfer per Kontextmenü auslösen.
 5. Ergebnis/Fehler prüfen.
 
-Ist ein Ordner in der Auswahl, kommt dieselbe Endungsfrage wie im Explorer (`fits, fit`, leer = alle Dateien). Andere Dateien bleiben liegen.
+Ist ein Ordner in der Auswahl, kommt dieselbe Endungsfrage wie im Explorer (`fits, fit`, leer = alle Dateien). Andere Dateien bleiben liegen. Die SMB-Verbindung bleibt stehen, solange ein Scan oder eine Übertragung läuft. Ein anderer Tab trennt sie erst danach. Eine Datei auf dem zweiten NAS wird nicht überschrieben; der neue Name bekommt eine Nummer.
 
 ### 46.3 typische Fehler
 
@@ -1291,7 +1291,7 @@ Fehlerfall:
 
 **Transfer Hub 0.6.41:** Das Protokoll verwendet die Sprache der Oberfläche. Die Auswahl gilt auch für Läufe aus dem Zeitplan. Meldungen, die rsync oder rclone selbst ausgeben, bleiben englisch.
 
-**Moving Files 0.2.0.0058:** Der Dienst nimmt Verbindungen nur auf **127.0.0.1:29140** an. Ein Aufruf aus dem LAN auf die API geht nicht mehr. Das Fenster öffnet weiter der UGOS-Proxy, nachdem ein Administrator angemeldet ist.
+**Moving Files 0.2.0.0059:** Im Paket steht `accessCtrl.isAuthRequired` auf `true`. Das UGOS-Gateway verlangt damit die Anmeldung, bevor das Fenster aufgeht. 0.2.0.0058 hörte schon nur auf **127.0.0.1:29140**, der Schalter im Paket war aber noch `false`.
 
 **UGOS-Sicherheitsstand Oktober 2026:** Transfer Hub **0.6.40** prüft lokale Quell- und Zielpfade beim Speichern und noch einmal direkt vor jedem Lauf. Jede aufgeklappte Route, auch der Pfad im `rsync`-Aufruf, muss nach Symlink-Auflösung im gewählten Volume bleiben. `..` und Symlinks nach außerhalb werden abgelehnt. Ältere Pakete ab **0.6.36** hatten diese Prüfung nur unvollständig. Security Hub **0.1.21** zeigt Anmeldenamen im Login-Track als Text, nicht als HTML. Wake & Sync **0.1.46+** vergibt das erste App-Passwort erst nach Anmeldung mit dem UGOS-Administratorkonto, das die App installiert hat. Fehlermeldungen: in den App-Details **Technischer Support** oder `runlevel1977@posteo.de`.
 
@@ -1504,7 +1504,7 @@ Ziel: Einen Dienst installieren, der im UGOS App Center nicht angeboten wird —
 | Uptime Kuma | 3001 | Monitoring-Dashboard |
 | Home Assistant | 8123 | Config persistent |
 | Syncthing | 8384 | Sync-Ordner `/volume1/sync` |
-| Portainer | 9000 / 9443 | Docker-Socket-Zugriff — nur vertrauenswürdiges Netz |
+| Portainer | 9000 / 9444 | Docker-Socket-Zugriff — nur vertrauenswürdiges Netz. Host-Port 9444, weil 9443 die UGOS-Oberfläche ist. |
 
 **Typische Fehler**
 
@@ -2146,7 +2146,7 @@ Felder:
 - Cron-Felder
 - Zusatzoptionen
 
-**Sicherheit (ab 23.8.57 / ergänzt 23.8.69):** Beim Speichern auf die NAS werden Quellen/Mounts vorgeprüft und Cron-Zeilen **vor** Root-Schreiben validiert. State/Runner liegen unter **`/var/lib/ugreen-nas-admin/`**. **Backup-Generationen** werden privat und unter NAS-seitiger Sperre aktiviert (atomare Cron-Freigabe). Es gibt **keine** automatische Archivlöschung — Speicherplatz manuell verwalten. Nichtleere Zeitpläne fragen vor dem Speichern dieselbe Archivgrenze ab wie ein manuelles Backup. Nach diesem Stand die Zeitpläne **einmal neu auf die NAS schreiben**. Erkannte Docker-Schreiber brechen den Lauf ab; Anwendungen werden nicht gestoppt.
+**Sicherheit (ab 23.8.57 / ergänzt 23.8.69, Laden und Archivrechte ab 23.8.91):** Das fertige Archiv liegt im Ordner mit Modus 0750, die Datei mit 0640, Gruppe des Volumes. Andere NAS-Benutzer können die Sicherung nicht lesen. **Auf NAS speichern** schreibt nur, wenn der Plan vorher mit **Von NAS laden** geholt wurde. Ein Sprach- oder Themenwechsel verlangt das Laden erneut. Beim Speichern auf die NAS werden Quellen/Mounts vorgeprüft und Cron-Zeilen **vor** Root-Schreiben validiert. State/Runner liegen unter **`/var/lib/ugreen-nas-admin/`**. **Backup-Generationen** werden privat und unter NAS-seitiger Sperre aktiviert (atomare Cron-Freigabe). Es gibt **keine** automatische Archivlöschung — Speicherplatz manuell verwalten. Nichtleere Zeitpläne fragen vor dem Speichern dieselbe Archivgrenze ab wie ein manuelles Backup. Nach diesem Stand die Zeitpläne **einmal neu auf die NAS schreiben**. Erkannte Docker-Schreiber brechen den Lauf ab; Anwendungen werden nicht gestoppt.
 
 ---
 
