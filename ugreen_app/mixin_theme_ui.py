@@ -342,6 +342,7 @@ class MixinThemeUI:
         """Berechnet eine sprachabhängige Sidebar-Breite, damit Labels/Buttons nicht clippen."""
         try:
             texts = [
+                self.t("nav.network_map"),
                 self.t("nav.dashboard"),
                 self.t("nav.scripts"),
                 self.t("nav.explorer"),
@@ -1270,6 +1271,7 @@ class MixinThemeUI:
         self.notebook.pack(fill=tk.BOTH, expand=True)
         
         _page_bg = self.color_bg_left
+        self.tab_network_map = tk.Frame(self.notebook, bg=_page_bg)
         self.tab_dashboard = tk.Frame(self.notebook, bg=_page_bg)
         self.tab_scripts = tk.Frame(self.notebook, bg=_page_bg)
         self.tab_explorer = tk.Frame(self.notebook, bg=_page_bg)
@@ -1288,6 +1290,7 @@ class MixinThemeUI:
         self.tab_wishes = tk.Frame(self.notebook, bg=_page_bg)
         self.tab_pro = tk.Frame(self.notebook, bg=_page_bg)
 
+        self.notebook.add(self.tab_network_map, text=self.t("tab.network_map"))
         self.notebook.add(self.tab_dashboard, text=self.t("tab.dashboard"))
         self.notebook.add(self.tab_scripts, text=self.t("tab.scripts"))
         self.notebook.add(self.tab_explorer, text=self.t("tab.explorer"))
@@ -1323,6 +1326,10 @@ class MixinThemeUI:
         self.btn_scheduler_toggle.place(relx=1.0, rely=0.5, anchor=tk.E)
         self._register_danger_tk_button(self.btn_scheduler_toggle)
 
+        try:
+            self.setup_network_map_tab()
+        except Exception:
+            pass
         self.setup_dashboard_tab()
         self.setup_script_tab()
         self.setup_explorer_tab()
@@ -1343,7 +1350,7 @@ class MixinThemeUI:
         self.setup_scheduler_ui()
         self.setup_sidebar_nav()
         try:
-            self.notebook.select(1)
+            self.notebook.select(0)
         except Exception:
             pass
         self._sync_sidebar_with_tab()
@@ -1370,6 +1377,7 @@ class MixinThemeUI:
 
         self.nav_buttons = {}
         nav_rows = [
+            ("network_map", "🗺", self.t("nav.network_map")),
             ("dashboard", "📊", self.t("nav.dashboard")),
             ("scripts", "📜", self.t("nav.scripts")),
             ("explorer", "📁", self.t("nav.explorer")),
@@ -1447,7 +1455,7 @@ class MixinThemeUI:
             act_bg = getattr(self, "color_nav_active_row_bg", self.color_selected_bg)
             act_ac = getattr(self, "color_nav_active_accent", "#60a5fa")
             act_fg = getattr(self, "color_nav_active_fg", "#ffffff")
-            if idx == 14:
+            if idx == 15:
                 btn.set_theme(act_bg, act_fg, accent=act_ac)
             else:
                 btn.set_theme(nav_bg, self.color_nav_idle_fg, accent=nav_bg)
@@ -1472,7 +1480,7 @@ class MixinThemeUI:
         act_bg = getattr(self, "color_nav_active_row_bg", self.color_selected_bg)
         act_ac = getattr(self, "color_nav_active_accent", "#60a5fa")
         act_fg = getattr(self, "color_nav_active_fg", "#ffffff")
-        if idx == 14:
+        if idx == 15:
             btn.set_theme(act_bg, act_fg, accent=act_ac)
         else:
             # Sanftes Pulsieren auf Navy-Sidebar (dezentes Amber).
@@ -1550,22 +1558,23 @@ class MixinThemeUI:
 
     def switch_view(self, key):
         index_map = {
-            "dashboard": 0,
-            "scripts": 1,
-            "explorer": 2,
-            "nas2nas": 3,
-            "devices": 4,
-            "docker": 5,
-            "runlevel_apps": 6,
-            "health": 7,
-            "login_track": 8,
-            "nas_admin": 9,
-            "storage": 10,
-            "acl": 11,
-            "snapshots": 12,
-            "backup": 13,
-            "settings": 14,
-            "wishes": 15,
+            "network_map": 0,
+            "dashboard": 1,
+            "scripts": 2,
+            "explorer": 3,
+            "nas2nas": 4,
+            "devices": 5,
+            "docker": 6,
+            "runlevel_apps": 7,
+            "health": 8,
+            "login_track": 9,
+            "nas_admin": 10,
+            "storage": 11,
+            "acl": 12,
+            "snapshots": 13,
+            "backup": 14,
+            "settings": 15,
+            "wishes": 16,
         }
         idx = index_map.get(key, 0)
         try:
@@ -1580,22 +1589,23 @@ class MixinThemeUI:
         except Exception:
             return
         rev = {
-            0: "dashboard",
-            1: "scripts",
-            2: "explorer",
-            3: "nas2nas",
-            4: "devices",
-            5: "docker",
-            6: "runlevel_apps",
-            7: "health",
-            8: "login_track",
-            9: "nas_admin",
-            10: "storage",
-            11: "acl",
-            12: "snapshots",
-            13: "backup",
-            14: "settings",
-            15: "wishes",
+            0: "network_map",
+            1: "dashboard",
+            2: "scripts",
+            3: "explorer",
+            4: "nas2nas",
+            5: "devices",
+            6: "docker",
+            7: "runlevel_apps",
+            8: "health",
+            9: "login_track",
+            10: "nas_admin",
+            11: "storage",
+            12: "acl",
+            13: "snapshots",
+            14: "backup",
+            15: "settings",
+            16: "wishes",
         }
         active = rev.get(idx) if idx in rev else None
         nav_bg = getattr(self, "color_sidebar_bg", self.color_nav_idle_bg)
@@ -1609,13 +1619,13 @@ class MixinThemeUI:
                 btn.set_theme(nav_bg, self.color_nav_idle_fg, accent=nav_bg)
         # Nach dem normalen Sync ggf. Aufmerksamkeit auf "Settings" wieder setzen.
         self._update_settings_nav_attention()
-        if idx == 14:
+        if idx == 15:
             try:
                 if hasattr(self, "_settings_privacy_on_tab_enter"):
                     self._settings_privacy_on_tab_enter()
             except Exception:
                 pass
-        if idx == 6:
+        if idx == 7:
             try:
                 self._runlevel_apps_on_tab_enter()
             except Exception:
@@ -1625,7 +1635,7 @@ class MixinThemeUI:
                 self._runlevel_apps_on_tab_leave()
             except Exception:
                 pass
-        if idx == 8:
+        if idx == 9:
             try:
                 self.login_track_on_tab_enter()
             except Exception:
@@ -1643,7 +1653,11 @@ class MixinThemeUI:
             self.sync_dashboard_live_for_tab_index(idx)
         except Exception:
             pass
-        if idx == 9:
+        try:
+            self.network_map_on_tab_changed(idx)
+        except Exception:
+            pass
+        if idx == 10:
             try:
                 self.nas_admin_on_tab_enter()
             except Exception:
@@ -1655,22 +1669,23 @@ class MixinThemeUI:
         except Exception:
             idx = 0
         rev = {
-            0: "dashboard",
-            1: "scripts",
-            2: "explorer",
-            3: "nas2nas",
-            4: "devices",
-            5: "docker",
-            6: "runlevel_apps",
-            7: "health",
-            8: "login_track",
-            9: "nas_admin",
-            10: "storage",
-            11: "acl",
-            12: "snapshots",
-            13: "backup",
-            14: "settings",
-            15: "wishes",
+            0: "network_map",
+            1: "dashboard",
+            2: "scripts",
+            3: "explorer",
+            4: "nas2nas",
+            5: "devices",
+            6: "docker",
+            7: "runlevel_apps",
+            8: "health",
+            9: "login_track",
+            10: "nas_admin",
+            11: "storage",
+            12: "acl",
+            13: "snapshots",
+            14: "backup",
+            15: "settings",
+            16: "wishes",
         }
         nav_bg = getattr(self, "color_sidebar_bg", self.color_nav_idle_bg)
         act_bg = getattr(self, "color_nav_active_row_bg", self.color_selected_bg)
@@ -1978,6 +1993,16 @@ class MixinThemeUI:
         except Exception:
             pass
 
+        try:
+            if hasattr(self, "persist_network_map"):
+                self.persist_network_map()
+        except Exception:
+            pass
+        try:
+            if hasattr(self, "_nmap_stop_flow"):
+                self._nmap_stop_flow()
+        except Exception:
+            pass
         self.telegram_stop_monitor()
         try:
             if hasattr(self, "docker_log_tail_stop"):

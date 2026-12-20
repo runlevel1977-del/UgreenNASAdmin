@@ -128,7 +128,7 @@ class MixinEditorCron:
         if not getattr(res, "ok", False):
             messagebox.showerror(self.t("msg.save_error"), (res.output or "").strip() or self.t("ssh.error"))
             return
-        self.notebook.select(1)
+        self.notebook.select(2)
         self.entry_filename.delete(0, tk.END)
         self.entry_filename.insert(0, os.path.basename(path))
         self._editor_remote_path = path

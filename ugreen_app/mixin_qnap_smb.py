@@ -14,7 +14,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 _QNAP_PH = "qnap_smb_placeholder"
-_N2N_TAB_INDEX = 3
+_N2N_TAB_INDEX = 4
 
 
 class MixinQnapSmb:

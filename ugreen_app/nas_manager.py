@@ -49,13 +49,15 @@ from ugreen_app.mixin_handbook_tab import MixinHandbookTab
 from ugreen_app.mixin_runlevel_apps import MixinRunlevelApps
 from ugreen_app.mixin_pro_drawer import MixinProDrawer
 from ugreen_app.mixin_wishes import MixinWishes
+from ugreen_app.mixin_network_map import MixinNetworkMap
 from ugreen_app.i18n import cron_mappings_for_lang, translate
 
-__version__ = "23.8.91"
+__version__ = "23.8.92"
 
 class NASManager(
     MixinSafetyLock,
     MixinThemeUI,
+    MixinNetworkMap,
     MixinTabsSetup,
     MixinLoginTrack,
     MixinNasAdmin,

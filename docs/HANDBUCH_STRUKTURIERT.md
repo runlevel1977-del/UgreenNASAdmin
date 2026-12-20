@@ -1,6 +1,6 @@
 # Ugreen NAS Admin - Komplettes Handbuch (strukturierte Edition)
 
-> **Tab „Login Track“ (komplett):** **`HANDBUCH.md` → `## 14. Tab Login Track komplett`**. **Tab „NAS-Verwaltung“ (komplett):** **`HANDBUCH.md` → `## 15. Tab NAS-Verwaltung komplett`** (blaue PDF-Überschriften wie andere Tabs). Kurzfassungen hier **12.6** / **12.7**. Die App öffnet bei **Info → Handbuch** die **`HANDBUCH.pdf`** (neben der .exe) aus **`HANDBUCH.md`**. PDF aktualisieren: `python tools/build_handbuch_pdf.py`.
+> **Tab „Login Track“ (komplett):** **`HANDBUCH.md` → `## 15. Tab Login Track komplett`**. **Tab „NAS-Verwaltung“ (komplett):** **`HANDBUCH.md` → `## 16. Tab NAS-Verwaltung komplett`** (blaue PDF-Überschriften wie andere Tabs). Kurzfassungen hier **12.6** / **12.7**. Die App öffnet bei **Info → Handbuch** die **`HANDBUCH.pdf`** (neben der .exe) aus **`HANDBUCH.md`**. PDF aktualisieren: `python tools/build_handbuch_pdf.py`.
 
 ## 1. Ziel dieses Handbuchs
 
@@ -12,16 +12,17 @@ Die App arbeitet nicht als Demo, sondern veraendert reale NAS-Zustaende. Deshalb
 
 ## 2. Schnellstart in 10 Minuten
 
-1. `Settings` oeffnen und SSH-Verbindung vollstaendig eintragen.
-2. `Speichern` und Verbindung pruefen.
-3. Telegram oder SMTP konfigurieren.
-4. `Dashboard` auf Live-Daten pruefen.
-5. `Health` einmal komplett refreshen.
-6. `Scripts` oeffnen und Bestand sichern (`Backup`).
-7. Docker-Liste laden.
-8. Backup-Ziel festlegen.
-9. kleinen Test-Backup-Lauf ausfuehren.
-10. `Watcher` und `Daily Report` aktivieren.
+1. Die App startet auf `Netzwerkkarte`. Geraete und Kabel eintragen, ohne Passwoerter.
+2. `Settings` oeffnen und SSH-Verbindung vollstaendig eintragen.
+3. `Speichern` und Verbindung pruefen.
+4. Telegram oder SMTP konfigurieren.
+5. `Dashboard` auf Live-Daten pruefen.
+6. `Health` einmal komplett refreshen.
+7. `Scripts` oeffnen und Bestand sichern (`Backup`).
+8. Docker-Liste laden.
+9. Backup-Ziel festlegen.
+10. kleinen Test-Backup-Lauf ausfuehren.
+11. `Watcher` und `Daily Report` aktivieren.
 
 _(Hinweis ab App-Version **23.8.1+:** Nach funktionierender SSH-Verbindung einmal **„Alles aktualisieren“** (Sidebar unten) ausführen — der Gesamt-Refresh läuft **gebündelt** über das NAS (weniger einzelne SSH-Runden) und aktualisiert u.a. die **UGOS/OS-Zeile** im Header sowie die **Service-Dropdown-Liste** im Tab NAS-Verwaltung.)_
 
@@ -212,6 +213,12 @@ Fehlerbilder:
 
 - `Unauthorized`: Token falsch.
 - `chat not found`: falsche Chat-ID oder Bot nicht gestartet.
+
+---
+
+## 4a. Tab Netzwerkkarte komplett
+
+Die App startet auf diesem Tab. Er zeigt Geraete, Symbole und Kabel. Die Symbole liegen mittig, im Fenster und maximiert. Ist die Gruppe groesser als die Flaeche, bleiben alle Geraete erreichbar. Gespeichert werden Art, Name, Modell, optionale IP, Position und Bild. Passwoerter und Zugangsdaten gehoeren nicht dazu. Datei: `network_map.json`. Die Bildsuche sendet den Modelltext an Bing, UGREEN und bei QNAP an qnap.com. Rechtsklick und Entf sind beschrieben in `HANDBUCH.md` Kapitel 6. Ausfuehrlich: `HANDBUCH.md` Kapitel 6.
 
 ---
 

@@ -1,5 +1,33 @@
 # Changelog — Ugreen NAS Admin
 
+## 23.8.92 — 2026-12-20
+
+### Deutsch
+
+- Neuer erster Tab **Netzwerkkarte**. Die App startet auf diesem Tab.
+- Die Karte zeigt Geräte (NAS, Router, Switch, PC), Symbole und die Verkabelung. Geräte lassen sich ziehen, Kabel verbinden und Kabel-IPs eintragen.
+- Die Gerätesymbole liegen mittig auf der Karte, im Startfenster und maximiert.
+- Passwörter, Benutzernamen und andere Zugangsdaten gehören nicht zu diesem Tab und werden nicht gespeichert.
+- Die Karte liegt im App-Datenordner als `network_map.json`, die Bilder in `network_map_bilder`.
+- Handbuch, README und die Tab-Zuordnung sind nachgezogen. Dashboard bleibt der zweite Tab.
+- Eine unlesbare Kartendatei verhindert den Start nicht mehr und wird als `network_map.json.unreadable` zur Seite gelegt.
+- Speichern läuft über eine Zwischendatei. Löschen fragt nach. Abbrechen im Gerätedialog behält das bisherige Bild.
+- Die Bildsuche ist im Handbuch beschrieben: der Modelltext geht an Bing, UGREEN und bei QNAP an qnap.com.
+- Die Kabel zeigen wieder die fließenden Lichtpunkte.
+
+### English
+
+- New first tab **Network map**. The app starts on this tab.
+- The map shows devices (NAS, router, switch, PC), symbols and cabling. Devices can be dragged, cables connected and cable IPs entered.
+- The device symbols stay centered on the map, in the start window and when maximized.
+- Passwords, user names and other login data do not belong on this tab and are not stored.
+- The map is stored in the app data folder as `network_map.json`, images in `network_map_bilder`.
+- Handbook, README and tab mapping are updated. Dashboard remains the second tab.
+- An unreadable map file no longer blocks startup and is set aside as `network_map.json.unreadable`.
+- Saving uses a temporary file. Delete asks first. Cancel in the device dialog keeps the previous image.
+- The handbook describes the image search: the model text is sent to Bing, UGREEN and, for QNAP, to qnap.com.
+- The cables show the flowing light points again.
+
 ## 23.8.91 — 2026-12-07
 
 ### Deutsch

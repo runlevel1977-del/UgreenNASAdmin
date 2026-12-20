@@ -1117,6 +1117,11 @@ class MixinConfigTelegram:
         except Exception:
             pass
         try:
+            if hasattr(self, "persist_network_map"):
+                self.persist_network_map()
+        except Exception:
+            pass
+        try:
             if hasattr(self, "_runlevel_apps_shutdown"):
                 self._runlevel_apps_shutdown()
         except Exception:

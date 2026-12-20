@@ -1,6 +1,6 @@
 # Ugreen NAS Admin – Complete manual for the app and usage
 
-> **“Login Track” tab:** **`## 14. Login Track tab complete`**. **“NAS management” tab:** **`## 15. NAS management tab complete`** (blue PDF headings like other tabs). Short summaries partly in `HANDBUCH_STRUKTURIERT.md`. **ℹ Info → Manual** opens **`HANDBOOK_EN.pdf`** — rebuild with `python tools/build_handbook_en_pdf.py`, or newer chapters will be missing.
+> **“Login Track” tab:** **`## 15. Login Track tab complete`**. **“NAS management” tab:** **`## 16. NAS management tab complete`** (blue PDF headings like other tabs). Short summaries partly in `HANDBUCH_STRUKTURIERT.md`. **ℹ Info → Manual** opens **`HANDBOOK_EN.pdf`** — rebuild with `python tools/build_handbook_en_pdf.py`, or newer chapters will be missing.
 
 This edition is tab-centered: Description, buttons, operation, workflows and error cases are directly together for each area - without scattered addendums at the end.
 
@@ -21,7 +21,7 @@ Important: The app works directly on your NAS in many areas. Changes are not “
 
 ### From the area: 2. App logic and security principle
 
-The app has a modular structure: Dashboard, Scripts, Explorer, NAS↔NAS, Devices, Docker, Health, **NAS management**, Storage, ACL, Snapshots, Backup, Settings.
+The app has a modular structure: Network map, Dashboard, Scripts, Explorer, NAS↔NAS, Devices, Docker, Health, **NAS management**, Storage, ACL, Snapshots, Backup, Settings. The app starts on the **network map**.
 Almost all functions access the NAS via SSH. Without a valid connection, many actions are meaningless.
 
 A central point is the protection mode:
@@ -158,6 +158,7 @@ On the left is the fixed navigation with all main tabs.
 
 ### 4.1 Navigation points
 
+- Network map
 - Dashboard
 - Scripts
 - Explorer
@@ -190,12 +191,13 @@ Saves the current health status as a report.
 
 The sidebar is not just “tab switching”, but a workflow:
 
-1. `Settings` for basics.
-2. `Dashboard` for a quick current overview.
-3. `Health` for diagnosis.
-4. `Docker` / `Scripts` / `Backup` for operational changes.
-5. `Storage` / `ACL` / `Snapshots` for deep file and rights work.
-6. `NAS↔NAS` for transfers.
+1. `Network map` for devices and cables in the home network. The app starts here.
+2. `Settings` for basics.
+3. `Dashboard` for a quick current overview.
+4. `Health` for diagnosis.
+5. `Docker` / `Scripts` / `Backup` for operational changes.
+6. `Storage` / `ACL` / `Snapshots` for deep file and rights work.
+7. `NAS↔NAS` for transfers.
 
 Below:
 
@@ -567,7 +569,44 @@ Benefits: Backup destination and NAS↔NAS.
 
 ---
 
-## 6. Tab Dashboard complete (display, fan, operation)
+## 6. Network map tab complete
+
+The app starts on this tab. It shows the home network as a map: devices, symbols and the cabling between them.
+
+Only view data is stored: kind, name, model, optional IP, position and image. Passwords, user names and other login data do not belong on this tab and are not entered.
+
+The file lives in the app data folder as `network_map.json`. Device images live in `network_map_bilder`. If the map file cannot be read, the app sets it aside as `network_map.json.unreadable` and starts with an empty map. The backup is kept.
+
+### 6.1 Device kinds
+
+- NAS
+- Router
+- Switch
+- PC
+
+### 6.2 Buttons
+
+- **Add device** opens the dialog for kind, name, type/model and optional IP. **Search image** or Enter in the model field searches for a device image. The entered model text is sent to Bing, to the public UGREEN catalog and, for QNAP models, to qnap.com. The catalog is stored locally in `network_map_katalog.json`. **Next image** takes the next hit, **Choose file** takes your own image. **Cancel** discards an image change that has not been saved.
+- **Connect cable** turns cable mode on. If a device is already selected, it is the first end. Otherwise click the first device, then the second. Esc cancels.
+- **Edit** opens the same dialog for the selected device.
+- **Cable IPs** stores the IP at each end of the selected cable. A NAS can have a different IP at the router than at the second NAS.
+- **Delete** removes the selected device together with its cables, or the selected cable. A confirmation comes first.
+
+### 6.3 Operation
+
+Devices can be dragged on the map. The position is saved. The device symbols stay centered on the map, both in the start window and when maximized. If the group is larger than the visible area, every device stays reachable and the map can be scrolled. The device list is on the left. A click selects the device. Double-click on a device opens Edit. Double-click on a cable opens Cable IPs. Right-click on a device opens Edit, Connect cable from here and Delete. Right-click on a cable opens Cable IPs and Delete cable. The Delete key removes the selected device or cable. Hovering a cable shows the IP at that end.
+
+The map stays usable without SSH. It does not control the NAS and does not read volumes.
+
+### 6.4 Difference from the Network devices tab
+
+**Network devices** searches LAN and USB devices over SSH on the NAS. The **network map** is your own overview with symbols and cables.
+
+---
+
+---
+
+## 7. Tab Dashboard complete (display, fan, operation)
 
 ### From Area: 24. Full Reference: Dashboard Tab
 
@@ -919,7 +958,7 @@ Full pool/disk report: Storage tab → **Pools (UGOS API)** (**§16**, **50.4**)
 
 ---
 
-## 7. Tab Scripts complete (editor, test, operating sequence)
+## 8. Tab Scripts complete (editor, test, operating sequence)
 
 ### From range: 25. Full reference: Scripts tab
 
@@ -1033,7 +1072,7 @@ Never save unclearly. Understand the target path and rights context beforehand.
 
 ---
 
-## 8. Scheduler complete (all fields, cron, practice)
+## 9. Scheduler complete (all fields, cron, practice)
 
 ### From range: 26. Full reference: Scheduler Drawer
 
@@ -1108,7 +1147,7 @@ If job doesn't run:
 
 ---
 
-## 9. Tab NAS Explorer complete
+## 10. Tab NAS Explorer complete
 
 ### From area: 27. Full reference: Explorer tab
 
@@ -1201,7 +1240,7 @@ The context menus are equivalent action triggers to toolbar buttons, not just ad
 
 ---
 
-## 10. Tab NAS↔NAS complete
+## 11. Tab NAS↔NAS complete
 
 ### From range: 28. Full reference: NAS↔NAS tab
 
@@ -1250,7 +1289,7 @@ If a folder is selected, the same extension question appears as in the Explorer 
 
 ---
 
-## 11. Network devices tab complete
+## 12. Network devices tab complete
 
 ### From area: 29. Full reference: Device tab
 
@@ -1279,7 +1318,7 @@ Error case:
 
 ---
 
-## 12. Tab Docker complete (buttons + operation directly together)
+## 13. Tab Docker complete (buttons + operation directly together)
 
 ### From range: 30. Full reference: Docker tab
 
@@ -1516,7 +1555,7 @@ Goal: Install a service not offered in the UGOS App Center — using a ready-mad
 
 ---
 
-## 13. Tab System & Health complete
+## 14. Tab System & Health complete
 
 ### From area: 31. Full reference: Health-Tab
 
@@ -1609,14 +1648,13 @@ Buttons:
 
 ---
 
-## 14. Login Track tab complete
+## 15. Login Track tab complete
 
 ### From the area: Login Track — access by client IP
 
 The **Login Track** tab (sidebar icon **🔐**, between **System & Health** and **NAS management**) shows **sign-ins, failed logins, and active connections** to the NAS — **focused on the client IP** (not internal NAS services). The app reads several log and status sources on the NAS over **SSH**, normalizes lines into **entries**, and lists them in a **read-only** log (text widget). **Live** mode is on by default: you mostly see **new** events since **opening the tab** or since **turning live on**; with **Refresh** or live off you can load **history** instead (about **30 days** `journalctl` window plus log tails).
 
-### 14.1 Purpose and typical use
-
+### 15.1 Purpose and typical use
 - **Who** signed in **when** via **SSH**, **SMB**, **UGOS app** (iPhone/PC), **UGOS web**, or an **open TCP connection**?
 - **Live watch** while you test sign-in from phone/PC.
 - **Review** older access after **Refresh** with live off.
@@ -1624,14 +1662,12 @@ The **Login Track** tab (sidebar icon **🔐**, between **System & Health** and 
 
 **Scope:** Login Track does **not** replace the Telegram/email **guard** on **System & Health** (thresholds, RAID, temperature). It is a dedicated **access log** in the app.
 
-### 14.2 Prerequisites
-
+### 15.2 Prerequisites
 - **NAS IP** and **SSH** in the **header** / **Settings** — without a working session you get hints instead of entries.
 - **Reading** logs is enough for display; **Block IP** writes **`/ugreen/.config/block_ip_list`** on the NAS over SSH with **sudo**. The **NAS IP** and **loopback** cannot be blocked.
 - Leaving the tab **stops** live polling.
 
-### 14.3 Tab layout
-
+### 15.3 Tab layout
 **Top**
 
 - **Title** and **subtitle** (sources and live mode).
@@ -1653,8 +1689,7 @@ The **Login Track** tab (sidebar icon **🔐**, between **System & Health** and 
 - **Separator lines** between entries.
 - Header: host, mode, entry count, sort order, diagnostics, SSH notes on errors.
 
-### 14.4 Data sources on the NAS (technical)
-
+### 15.4 Data sources on the NAS (technical)
 One **bundled SSH command** returns sections marked **`@@SOURCE:…@@`** (history vs live sets differ slightly):
 
 | Section | Content (short) |
@@ -1669,8 +1704,7 @@ One **bundled SSH command** returns sections marked **`@@SOURCE:…@@`** (histor
 
 The app’s own **collect** command echo is **filtered** so live view is not flooded with **sudo/journalctl** noise from this tool.
 
-### 14.5 Source column (display)
-
+### 15.5 Source column (display)
 Typical **Source** values:
 
 - **SSH** — SSH sign-in / failure / disconnect
@@ -1682,8 +1716,7 @@ Typical **Source** values:
 
 **Outcome:** e.g. `ok`, `failed`, `info`, `session`.
 
-### 14.6 Live vs history
-
+### 15.6 Live vs history
 | Setting | Behavior |
 |---------|----------|
 | **Live on** (default) | Polling about every **4 s** on tab focus. First round = **baseline**; then **deltas** only. Toggling live or **Refresh** resets baseline. |
@@ -1691,27 +1724,23 @@ Typical **Source** values:
 
 **Live filter:** Treats `ok`/`failed` or timestamps near tab start (about **2 minutes** slack) as new — avoids old journal lines filling the live list.
 
-### 14.7 Sorting in detail
-
+### 15.7 Sorting in detail
 - **Date / time:** chronological across mixed formats (`YYYY-MM-DD HH:MM:SS`, ISO with `T`/timezone, journal `Mon DD HH:MM:SS` with **inferred year**). Stable tie-break on original time string.
 - **IP:** numeric IPv4, then time.
 - **User / source / outcome:** alphabetical, then time.
 - **Newest / Z–A first:** reverses primary order; **missing timestamps** stay **at the bottom**.
 
-### 14.8 Export
-
+### 15.8 Export
 - **Export…** — file dialog; empty list → load first.
 - Exports the **visible** report after filters/sort, not raw SSH.
 
-### 14.9 Block IP
-
+### 15.9 Block IP
 - **Block IP…** or **right-click** a row with an IP.
 - Confirmation; writes JSON list **`/ugreen/.config/block_ip_list`** on the NAS. Duplicate IPs are not added twice.
 - **Not blockable:** **127.0.0.1** and the header **NAS IP**.
 - Effect depends on **UGOS/firewall** using that list.
 
-### 14.10 Troubleshooting and tips
-
+### 15.10 Troubleshooting and tips
 - **“SSH response missing expected log sections”** — connection, permissions, or UGOS paths; read the note block.
 - **Empty live list** — no new sign-in after baseline; test from another client; try **Hide app session pings** off.
 - **Missing UGOS app login** — some sessions only log **verify/is_login**; check **ctl_serv** / **log_serv**.
@@ -1720,31 +1749,27 @@ Typical **Source** values:
 
 ---
 
-## 15. NAS management tab complete (actions over SSH/sudo)
+## 16. NAS management tab complete (actions over SSH/sudo)
 
 A dedicated tab **between** “System & Health”, **Login Track**, and “Storage & Shares”. This tab is for **actions** on the NAS, not passive diagnostics. Commands run over SSH with **sudo**.
 
-### 15.1 Layout, scrolling, and window size
-
+### 16.1 Layout, scrolling, and window size
 - **Two columns:** All controls on the **left**, a **log** on the **right** showing SSH output for each action.
 - **Scrolling (left):** The left column is **taller than the viewport** — scroll vertically with the **mouse wheel** while the pointer is **over the left column** (fields and buttons). The **scrollbar** on the right edge of the left column still works (drag or click track). Scrolling should feel **smooth** (scroll region updates with each wheel step).
 - **Log width:** A **sash** (splitter) sits between the two panes. **Drag** it to balance width. On tab open, width is set **50:50** between the left pane and log; each button has its own cell so long labels do not stretch an entire row. Widen or narrow the log as needed.
 
-### 15.2 Prerequisites and “Full access”
-
+### 16.2 Prerequisites and “Full access”
 - **Writes or risky actions** (change files, reload services, maintenance, USB eject, SSH profiles, Samba, earlyOOM, NGINX recovery, …): **Full access** in the header and an SSH user with **sudo** (same idea as reboot/shutdown in Health).
 - **Read-only / lists / status only:** e.g. USB list, disk list, LED slots, share list, read cron, read `power.conf`, **RAID check status** — often works **without** unlocking danger actions, as long as **SSH is connected**.
 - **Always** read the **log** for errors; when unsure, do **read-only** steps first.
 
-### 15.3 Recommended workflow
-
+### 16.3 Recommended workflow
 1. Read the short intro at the top of the tab.
 2. **Refresh lists** (USB, disks, shares, …), then pick an item in the dropdown.
 3. Read confirmation dialogs before any **write**.
 4. After each action, check the **log** (`systemctl`, `smartctl`, `testparm`, etc.).
 
-### 15.4 Areas at a glance
-
+### 16.4 Areas at a glance
 | Area | Purpose (short) | Typical NAS targets |
 |------|-----------------|---------------------|
 | Power & WoL | After power loss / Wake-on-LAN, **HDD spin-down** | `/etc/power.conf` (via `crudini`), `internal_disk_sleep` |
@@ -1761,15 +1786,13 @@ A dedicated tab **between** “System & Health”, **Login Track**, and “Stora
 | Samba | Shares, empty recycle, quick add | `smb.conf`, `testparm` |
 | LED & beeper | Chassis identification | `/sys/class/leds/diskN`, `ugbeep` |
 
-### 15.5 Power & Wake-on-LAN
-
+### 16.5 Power & Wake-on-LAN
 - **Read:** Reads `power_boot` and `wake_on` from `/etc/power.conf` and fills the combos; may show raw lines in the log.
 - **Save:** Writes selected values (usually `true`/`false`) with **sudo**. Only change what you understand (UGOS / NAS docs).
 - **Write WoL to power.conf:** Writes the **current Wake-on-LAN** selection only (shortcut if you only adjust WoL).
 - **HDD spin-down:** Combo **`internal_disk_sleep`** (minutes until internal disks spin down, `0` = off). Loaded/saved with the power group from `/etc/power.conf`. Longer idle times save power; very short values can be annoying under frequent access.
 
-### 15.6 UGOS power scheduler (weekly plan)
-
+### 16.6 UGOS power scheduler (weekly plan)
 Same idea as the UGOS UI: scheduled **power off** and **wake** (rtcwake) per weekday via `/etc/power.conf` and UGOS helpers **`OffSched`** / **`OnSched`**.
 
 - **Fields:** Per day (Mon–Sun) **power off** and **power on** as **HH:MM** (24 h). Multiple times per day separated by **comma** (e.g. `22:30` or `22:00,23:30`). Empty = no entry for that day.
@@ -1781,32 +1804,27 @@ Same idea as the UGOS UI: scheduled **power off** and **wake** (rtcwake) per wee
 
 **Note:** Block **“Scheduled daily shutdown”** (cron, **15.7**) uses a **different** mechanism (`/etc/cron.d/…`). Both can coexist — check which is active on your NAS before changing schedules.
 
-### 15.7 Scheduled daily shutdown
-
+### 16.7 Scheduled daily shutdown
 - **App-managed file:** **Write cron** creates/updates only **`/etc/cron.d/nas_admin_timed_shutdown`**. If you never used that button, the file may be missing even though UGOS shuts down daily — the schedule might live in **another** `/etc/cron.d/*` file, **root’s crontab**, under **`/var/spool/cron/...`**, or **`/etc/crontab`** (often the **stock NAS UI** does **not** use the app file).
 - **Read cron** prints several blocks: the app file (if present), **listing `/etc/cron.d/`**, **grep** for shutdown/poweroff/halt/**TimedShutdown** (UGOS often uses **`/sbin/TimedShutdown`** in the **root crontab**, not under `/etc/cron.d`), **direct reads of spool files** (when `crontab -l` is empty over SSH), **`/etc/crontab`**, and **systemd timers**. If everything is empty or only generic timers appear, the schedule may exist **only in the UGOS GUI** or another mechanism — check there. **SSH must be connected** (otherwise you only see “Not connected”). The first cron line with a shutdown-related keyword (including **TimedShutdown**) updates the **time fields** (checkbox on) when minute/hour can be parsed (if multiple weekday lines exist, this reflects the first matching line in the output).
 - **Enable via this app:** **HH:MM** (24 h), then **Write cron** as above. **Real shutdown** — plan maintenance windows.
 - **Disable here:** Removes only the **app file** (with confirmation) — a schedule configured elsewhere on the NAS may **continue** until changed there.
 
-### 15.8 USB (UGOS)
-
+### 16.8 USB (UGOS)
 1. **Refresh USB list** — finds typical USB mount paths.
 2. Pick a mount, **UGOS eject:** shows **lsof/fuser**; warns if activity is seen; then **`USBDiskStop`** (if present), **`sync`**, **`umount`**. Close apps using the disk first.
 
-### 15.9 SMART
-
+### 16.9 SMART
 - **Disks:** Refresh list, select a block device.
 - **Test:** *short* (minutes), *long* (very long, heavy), *conveyance* — depends on disk/firmware.
 - **Self-test log:** Prints recent SMART / test history from logs or `smartctl` as available on the system.
 
-### 15.10 RAID & filesystem maintenance
-
+### 16.10 RAID & filesystem maintenance
 - **Start RAID check:** Starts the systemd unit used for the scheduled RAID check flow (`mdcheck_start`), as UGOS defines it.
 - **Status / Progress:** Read-only — shows current progress / md-related info.
 - **fstrim / e2scrub_all:** Starts those **systemd** units — can cause **noticeable IO**; use during quiet periods.
 
-### 15.11 SSH hardening (drop-in)
-
+### 16.11 SSH hardening (drop-in)
 - **Profile** (*high* / *middle* / *low*): Writes a **drop-in** under `sshd_config.d`. From **23.8.69** a **systemd timer (~4 min)** is started and verified **before** the drop-in is replaced atomically; effective algorithms are checked with **`sshd -T`**. Syntax/reload failures restore the previous state — **no** restart fallback.
 - **Auto-rollback:** Uses the **systemd timer** (`at` not required). Do **not reboot** the NAS during the confirmation window (transient timers do not survive reboot).
 - **Confirm SSH OK:** Closes the current SSH connection and confirms only after a **new** successful connection for the matching, non-expired transaction — then the timer is cancelled.
@@ -1814,8 +1832,7 @@ Same idea as the UGOS UI: scheduled **power off** and **wake** (rtcwake) per wee
 
 **Important:** For *high*, verify all clients support the chosen algorithms. Prefer **low** or **middle** for a first test.
 
-### 15.12 UGOS core services
-
+### 16.12 UGOS core services
 - **Dropdown:** Fixed **core list** of typical `*_serv` names (including `storage_serv`, `docker_serv`, `gateway_serv`, `miniscreen_serv`, `player_serv`, …). After each successful **Update everything** (sidebar), the app **appends every other active** unit ending in **`_serv.service`** (sorted, no duplicates).
 - **List from NAS:** Reads active `*_serv` units over SSH and extends the combobox — useful without an immediate sidebar refresh.
 - **Show status:** Short `systemctl` status for the selected unit in the log — quick check without a journal tail.
@@ -1824,29 +1841,24 @@ Same idea as the UGOS UI: scheduled **power off** and **wake** (rtcwake) per wee
 - **UGOS service log (`.slog`):** **Refresh list** fills the combo from `/var/ugreen/log/*.slog`; **Show tail** prints the last lines of the selected file (read-only). Many UGOS services write here in addition to `journalctl`.
 - **Support snapshot** (read-only): Writes to the **right-hand log** e.g. **`uname -a`**, **`/etc/os-release`**, journal excerpt for **`entry_serv`**, tail excerpts from typical UGOS logs. **No** writes to NAS config.
 
-### 15.13 Network (UGOS, read-only)
-
+### 16.13 Network (UGOS, read-only)
 - **Load summary:** Read-only view of LAN1/LAN2 — UGOS JSON under **`/etc/network/ugos.d/`** (if readable) plus **`ip link`** and **`ip addr`** (link speed, connected/disconnected).
 - **No writes:** IP profiles, bonding, or routing are **not** changed here. For runtime `ip` changes see Dashboard **42.3**; permanent UGOS config stays in the NAS UI.
 - **Dual NIC:** Both ports appear with label (e.g. LAN1/LAN2), interface name, and link state — helpful before NAS↔NAS transfers or when a port is unexpectedly down.
 
-### 15.14 NGINX
-
+### 16.14 NGINX
 - **Reload:** Runs UGOS **reload** (or `systemctl reload nginx`) and shows short status.
 - **Config recovery:** After typing **`RESTORE`** in the dialog — copies **ROM/default nginx** into `/etc/nginx` and overwrites live config there. **Custom edits can be lost** — have backups.
 
-### 15.15 earlyOOM
-
+### 16.15 earlyOOM
 - **Load / Save:** Edits `/etc/default/earlyoom` and restarts the service. Parameter syntax matters — wrong settings can worsen OOM behavior.
 
-### 15.16 Samba
-
+### 16.16 Samba
 1. **Refresh shares** — fills list from `testparm` / `smb.conf` (not `global` as target).
 2. **Empty recycle:** Resolves share path and deletes contents of common **recycle** folders — **irreversible** for those files.
 3. **Quick share:** Appends a simple block to `smb.conf`, validates with `testparm`, reloads **`smbd`**. Path must match a **UGOS volume** (e.g. `/volume1/…`).
 
-### 15.17 LED & beeper
-
+### 16.17 LED & beeper
 - **Refresh LED slots**, pick `diskN`, **Identify:** ~12 s blink to match bay to disk.
 - **Beeper:** Short test tone via UGOS tool (model-dependent).
 
@@ -1930,7 +1942,7 @@ First activate the security and availability critical checks. Then expand gradua
 
 ---
 
-## 16. Tab Storage & Sharing complete
+## 17. Tab Storage & Sharing complete
 
 ### From range: 32. Full reference: Storage tab
 
@@ -1996,7 +2008,7 @@ Dashboard short view of the same API data: **§6**, **42.7**.
 
 ---
 
-## 17. Tab ACL complete
+## 18. Tab ACL complete
 
 ### From range: 33. Full reference: ACL tab
 
@@ -2039,7 +2051,7 @@ Rule:
 
 ---
 
-## 18. Snapshots tab complete
+## 19. Snapshots tab complete
 
 ### From range: 34. Full reference: Snapshots tab
 
@@ -2082,7 +2094,7 @@ Only with clear identification of the snapshot and fallback plan.
 
 ---
 
-## 19. Tab Backup complete (Backup + Restore + Schedules together)
+## 20. Tab Backup complete (Backup + Restore + Schedules together)
 
 ### From Range: 35. Full Reference: Backup Tab
 
@@ -2529,7 +2541,7 @@ A backup is only considered reliable once a restore has been tested successfully
 
 ---
 
-## 20. Info dialog complete
+## 21. Info dialog complete
 
 ### From the area: 54. Info dialog complete
 
@@ -2550,7 +2562,7 @@ Other elements:
 
 ---
 
-## 21. Overall operations, checklists, troubleshooting
+## 22. Overall operations, checklists, troubleshooting
 
 ### From the range: 19. Complete operation order (recommended)
 
@@ -2895,7 +2907,7 @@ Rework:
 
 ---
 
-## 22. Graduation
+## 23. Graduation
 
 ### From the area: 21. End
 

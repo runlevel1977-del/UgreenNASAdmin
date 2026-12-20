@@ -15,7 +15,7 @@ _PRO_LICENSE_EMAIL = "ugna@posteo.de"
 _PRO_PAYPAL_URL = "https://paypal.me/UgADMINapp"
 _PRO_SPONSORS_URL = "https://github.com/sponsors/runlevel1977-del"
 _PRO_PICTURES_URL = "https://github.com/runlevel1977-del/UgreenNASAdmin-Pro"
-PRO_TAB_INDEX = 16
+PRO_TAB_INDEX = 17
 
 
 class MixinProDrawer:

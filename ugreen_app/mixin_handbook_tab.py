@@ -10,6 +10,7 @@ from ugreen_app import handbook_nav as hn
 
 
 _NOTEBOOK_TAB_KEYS: tuple[str, ...] = (
+    "network_map",
     "dashboard",
     "scripts",
     "explorer",

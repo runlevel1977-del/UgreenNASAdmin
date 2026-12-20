@@ -4057,7 +4057,7 @@ class MixinScriptsDockerMonitor:
         self.is_monitoring = False
 
     def sync_dashboard_live_for_tab_index(self, tab_index: int) -> None:
-        if tab_index == 0:
+        if tab_index == 1:
             self.start_dashboard_live()
         else:
             self.stop_dashboard_live()
@@ -4362,7 +4362,7 @@ echo "$max"
                     try:
                         if not self.root.winfo_exists():
                             return
-                        if int(self.notebook.index(self.notebook.select())) != 0:
+                        if int(self.notebook.index(self.notebook.select())) != 1:
                             return
                     except Exception:
                         return

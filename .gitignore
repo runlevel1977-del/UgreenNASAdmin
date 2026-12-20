@@ -69,6 +69,16 @@ ugreen_app/nas_daily_report_local.json
 ugreen_app/qnap_smb_prefs.json
 ugreen_app/transfer_log.txt
 ugreen_app/last_github_update_check.txt
+network_map.json
+network_map.json.tmp
+network_map.json.unreadable
+network_map_katalog.json
+network_map_bilder/
+ugreen_app/network_map.json
+ugreen_app/network_map.json.tmp
+ugreen_app/network_map.json.unreadable
+ugreen_app/network_map_katalog.json
+ugreen_app/network_map_bilder/
 
 # Mac Build Studio: Startprotokoll auf dem Mac
 tools/mac_build_studio/launch.log

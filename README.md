@@ -1,6 +1,6 @@
 ﻿# Ugreen NAS Admin
 
-Desktop **control center** for an **Ugreen (and compatible) NAS** over **SSH**: **Dashboard** with live metrics (incl. **UGOS API** storage tile), **scripts** and cron planner, **Explorer**, **NAS ↔ NAS** SMB copy, **network devices**, **Docker**, **Runlevel Apps**, **system health** / Telegram guard, **Login Track** (client-IP access log: SSH, SMB, UGOS app/web, live/history, sort, export, optional IP block), **NAS management** (power/WoL, **UGOS power scheduler**, HDD spin-down, scheduled shutdown, USB eject, SMART, RAID/trim/scrub, SSH drop-in, services + **`.slog` logs**, **network read-only**, NGINX, earlyOOM, Samba, LED/beeper), **storage**, **ACL**, **snapshots**, dedicated **Backup** tab (**Docker+scripts**, **user data**, **full data exports**; destinations **NAS / PC folder / USB on the NAS / second NAS SMB**; **cron scheduling on the NAS** without leaving a PC running), **Settings**, **App Entwicklung und Wünsche**, plus optional Telegram/Email notifications. The UI is available in many languages; switch in **Settings** (and often the status bar).
+Desktop **control center** for an **Ugreen (and compatible) NAS** over **SSH**: **Network map** as the start tab (devices, symbols and cabling, without passwords), **Dashboard** with live metrics (incl. **UGOS API** storage tile), **scripts** and cron planner, **Explorer**, **NAS ↔ NAS** SMB copy, **network devices**, **Docker**, **Runlevel Apps**, **system health** / Telegram guard, **Login Track** (client-IP access log: SSH, SMB, UGOS app/web, live/history, sort, export, optional IP block), **NAS management** (power/WoL, **UGOS power scheduler**, HDD spin-down, scheduled shutdown, USB eject, SMART, RAID/trim/scrub, SSH drop-in, services + **`.slog` logs**, **network read-only**, NGINX, earlyOOM, Samba, LED/beeper), **storage**, **ACL**, **snapshots**, dedicated **Backup** tab (**Docker+scripts**, **user data**, **full data exports**; destinations **NAS / PC folder / USB on the NAS / second NAS SMB**; **cron scheduling on the NAS** without leaving a PC running), **Settings**, **App Entwicklung und Wünsche**, plus optional Telegram/Email notifications. The UI is available in many languages; switch in **Settings** (and often the status bar).
 
 **This file** is the README of the **public GitHub repository** ([UgreenNASAdmin](https://github.com/runlevel1977-del/UgreenNASAdmin)). The step-by-step guide below is in **English + German**, including an **extended Backup chapter** — release notes in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -26,6 +26,9 @@ Desktop **control center** for an **Ugreen (and compatible) NAS** over **SSH**: 
 **Auto-update:** When a newer release is on GitHub, the app downloads `UgreenNASAdmin_setup_*.exe`, verifies an **Ed25519 signature** (`.sig` asset, key embedded in the app), **signed update metadata** (installer identity + version), and the **SHA-256** digest, then runs the installer (ℹ Info → **Check for updates**).
 
 ### Unreleased / upcoming
+
+- **Ugreen NAS Admin 23.8.92:** new first tab **Network map**. The app starts there. It shows devices, symbols and cabling. The symbols stay centered in the start window and when maximized. If the group is larger than the view, every device stays reachable. Image search sends the model text to Bing, UGREEN and, for QNAP, to qnap.com. Passwords and login data are not stored on this tab.
+- **Deutsch:** Ugreen NAS Admin **23.8.92** hat den neuen ersten Tab **Netzwerkkarte**. Die App startet dort. Sichtbar sind Geräte, Symbole und Verkabelung. Die Symbole liegen mittig, im Startfenster und maximiert. Ist die Gruppe größer als die Fläche, bleiben alle Geräte erreichbar. Die Bildsuche sendet den Modelltext an Bing, UGREEN und bei QNAP an qnap.com. Passwörter und Zugangsdaten gehören nicht zu diesem Tab.
 
 - **Ugreen NAS Admin Pro 0.8.28:** the built-in manual now explains every button: what it does, what to fill in, what you press, and what appears next.
 - **Deutsch:** Pro **0.8.28** erklärt im Handbuch jeden Knopf: was er macht, was du einträgst, was du drückst und was danach kommt.
@@ -220,6 +223,11 @@ Handbooks: [`docs/HANDBUCH.md`](docs/HANDBUCH.md) · [`docs/HANDBOOK_EN.md`](doc
 ### Screenshots
 
 All files are under **`images/`**. **Do not** show real passwords or private IPs in screenshots.
+
+<p align="center">
+  <img src="images/network_map.png" alt="Network map — devices and cabling" width="820" />
+</p>
+<p align="center"><sub>Network map (devices, symbols and cabling; the app starts here)</sub></p>
 
 <p align="center">
   <img src="images/dashboard.png" alt="Dashboard — live metrics" width="820" />

@@ -25,7 +25,7 @@ from ugreen_app.scroll_helpers import (
 
 
 class MixinRunlevelApps:
-    _RUNLEVEL_APPS_TAB_INDEX = 6
+    _RUNLEVEL_APPS_TAB_INDEX = 7
     _RUNLEVEL_POLL_MS = 20000
     _TILE_BORDER = 4
     _TILE_COLS = 3
