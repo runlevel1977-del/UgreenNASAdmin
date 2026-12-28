@@ -12,7 +12,7 @@ from ugreen_app.resources import ugreen_safe_extract as safe
 
 class ZipUploadMetadataTests(unittest.TestCase):
     def test_supported_metadata_is_applied_before_replacement(self):
-        attributes = {'user.note':b'note', 'system.posix_acl_access':b'acl', 'security.selinux':b'label'}
+        attributes = {'user.note':b'note', 'system.posix_acl_access':b'acl', 'security.selinux':b'label', 'ug.archive_bit':b'1'}
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory); (root/'file').write_bytes(b'old')
             with fixtures.ArchiveSafetyTests().file_bindings(root), \
@@ -22,6 +22,22 @@ class ZipUploadMetadataTests(unittest.TestCase):
                 safe.write_member(10,'file',io.BytesIO(b'new'),3)
             self.assertEqual({call.args[1]:call.args[2] for call in setter.call_args_list}, attributes)
             self.assertEqual((root/'file').read_bytes(),b'new')
+
+    def test_readonly_archive_bit_is_accepted_only_when_identical(self):
+        for staged_value, succeeds in ((b'1', True), (b'0', False)):
+            with self.subTest(staged_value=staged_value), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                (root / 'file').write_bytes(b'old')
+                with fixtures.ArchiveSafetyTests().file_bindings(root), \
+                     patch.object(safe.os, 'listxattr', return_value=['ug.archive_bit']), \
+                     patch.object(safe.os, 'getxattr', side_effect=[b'1', staged_value, staged_value, b'1'], create=True), \
+                     patch.object(safe.os, 'setxattr', side_effect=PermissionError('read only'), create=True):
+                    if succeeds:
+                        safe.write_member(10, 'file', io.BytesIO(b'new'), 3)
+                    else:
+                        with self.assertRaises(PermissionError):
+                            safe.write_member(10, 'file', io.BytesIO(b'new'), 3)
+                self.assertEqual((root / 'file').read_bytes(), b'new' if succeeds else b'old')
 
     def test_unknown_metadata_in_late_member_blocks_entire_zip_preflight(self):
         with tempfile.TemporaryDirectory() as directory:

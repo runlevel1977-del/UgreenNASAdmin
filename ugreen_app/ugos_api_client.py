@@ -14,6 +14,14 @@ import urllib.request
 from typing import Any
 
 
+def _read_limited_response(response, limit: int) -> bytes:
+    """Read at most limit bytes from a UGOS response."""
+    data = response.read(limit + 1)
+    if len(data) > limit:
+        raise UgosApiError("UGOS-Antwort überschreitet die zulässige Größe.")
+    return data
+
+
 class UgosApiError(Exception):
     pass
 
@@ -217,12 +225,12 @@ class UgosApiClient:
         req = urllib.request.Request(url, data=data, method=method, headers=headers)
         try:
             with self._open(req, timeout=20) as resp:
-                body = resp.read().decode("utf-8", errors="replace")
+                body = _read_limited_response(resp, 16 * 1024 * 1024).decode("utf-8", errors="replace")
                 out = json.loads(body) if body.strip() else {}
         except (TlsCertChangedError, TlsCertRejectedError, TlsCertStoreError) as e:
             raise UgosApiError(str(e)) from e
         except urllib.error.HTTPError as e:
-            raw = e.read().decode("utf-8", errors="replace") if e.fp else str(e)
+            raw = e.read(1200).decode("utf-8", errors="replace") if e.fp else str(e)
             raise UgosApiError(f"HTTP {e.code}: {raw[:400]}") from e
         except urllib.error.URLError as e:
             reason = e.reason
@@ -296,7 +304,7 @@ class UgosApiClient:
         )
         try:
             with self._open(req2, timeout=15) as resp:
-                data = json.loads(resp.read().decode("utf-8", errors="replace"))
+                data = json.loads(_read_limited_response(resp, 1024 * 1024).decode("utf-8", errors="replace"))
         except (TlsCertChangedError, TlsCertRejectedError, TlsCertStoreError) as e:
             raise UgosApiError(str(e)) from e
         except urllib.error.URLError as e:
@@ -361,6 +369,12 @@ class UgosApiClient:
         return self.get(f"/ugreen/v1/cameramgr/live/url/{did}/{ms}")
 
 
+def _first_present_scalar(*values: object) -> object | None:
+    """Return the first nonempty value, including zero."""
+    return next((value for value in values if value is not None and
+                 not (isinstance(value, str) and not value.strip())), None)
+
+
 def format_snapshot_text(snap: dict[str, Any]) -> str:
     """Lesbare Kurzfassung für UI/Log."""
     lines: list[str] = []
@@ -384,12 +398,12 @@ def format_snapshot_text(snap: dict[str, Any]) -> str:
         if isinstance(ov, dict):
             cpu = ov.get("cpu") or {}
             if isinstance(cpu, dict):
-                usage = cpu.get("usage") or cpu.get("percent") or cpu.get("used")
+                usage = _first_present_scalar(cpu.get("usage"), cpu.get("percent"), cpu.get("used"))
                 if usage is not None:
                     lines.append(f"CPU: {usage}%")
             mem_o = ov.get("memory") or ov.get("mem") or {}
             if isinstance(mem_o, dict):
-                mu = mem_o.get("usage") or mem_o.get("percent")
+                mu = _first_present_scalar(mem_o.get("usage"), mem_o.get("percent"))
                 if mu is not None:
                     lines.append(f"RAM: {mu}%")
             temp = ov.get("cpu_temp") or ov.get("temperature")

@@ -12,6 +12,11 @@ import unittest
 from unittest.mock import Mock, patch
 
 from ugreen_app.mixin_tabs_setup import MixinTabsSetup
+from ugreen_app.mixin_scripts_docker_monitor import MixinScriptsDockerMonitor
+
+
+class BackupTestUi(MixinTabsSetup, MixinScriptsDockerMonitor):
+    pass
 from tests.test_backup_generation import payload_from_code
 from ugreen_app.root_runtime import BACKUP_STATE, ROOT_RUNTIME_DIR
 from ugreen_app.root_runtime import private_runtime_directory_code
@@ -22,7 +27,7 @@ BASH = "C:/Program Files/Git/bin/bash.exe" if Path("C:/Program Files/Git/bin/bas
 
 class PrivateBackupStateTests(unittest.TestCase):
     def ui(self):
-        ui = MixinTabsSetup()
+        ui = BackupTestUi()
         ui._danger_gate = lambda: True
         ui.t = lambda key, **kw: key + str(kw)
         ui._backup_log = Mock()

@@ -52,7 +52,7 @@ def upload_metadata(fd):
     """ZIP overwrites follow the same preservation policy as SSH file uploads."""
     attributes = {}
     for key in os.listxattr(fd):
-        if not (key.startswith('user.') or key in ('system.posix_acl_access', 'security.selinux')):
+        if not (key.startswith('user.') or key in ('system.posix_acl_access', 'security.selinux', 'ug.archive_bit')):
             raise ValueError('Cannot safely preserve metadata ' + repr(key) +
                              '; original kept. Upload under a new filename and review permissions.')
         attributes[key] = os.getxattr(fd, key)
@@ -387,7 +387,15 @@ def write_member(parent, name, source, size, metadata=None, limits=None):
             os.fchown(output.fileno(), uid, gid)
             os.fchmod(output.fileno(), mode & 0o777)
             for key, value in attributes.items():
-                os.setxattr(output.fileno(), key, value)
+                try:
+                    os.setxattr(output.fileno(), key, value)
+                except OSError:
+                    # Some UGOS filesystems expose the archive bit read-only.
+                    # An already identical value needs no write.
+                    if key != 'ug.archive_bit' or os.getxattr(output.fileno(), key) != value:
+                        raise
+                if key == 'ug.archive_bit' and os.getxattr(output.fileno(), key) != value:
+                    raise ValueError('UGOS archive bit could not be preserved; original kept')
             if mtime is not None:
                 os.utime(output.fileno(), (mtime, mtime))
             os.fsync(output.fileno())

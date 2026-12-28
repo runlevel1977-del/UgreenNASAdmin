@@ -4,6 +4,9 @@
 from __future__ import annotations
 
 import json
+import hashlib
+import os
+import tempfile
 import uuid
 from pathlib import Path
 from typing import Any
@@ -236,7 +239,19 @@ def load_network_state(path: Path | None = None) -> tuple[dict[str, Any], bool]:
     try:
         text = target.read_text(encoding="utf-8")
         raw = json.loads(text)
-        return normalize_network(raw), True
+        if (not isinstance(raw, dict) or raw.get("version", 1) != 1
+                or not isinstance(raw.get("devices"), list)
+                or not isinstance(raw.get("cables", []), list)
+                or any(not isinstance(item, dict) for item in raw["devices"])
+                or any(not isinstance(item, dict) for item in raw.get("cables", []))):
+            return empty_network(), False
+        normalized = normalize_network(raw)
+        ids = [str(item.get("id") or "").strip() for item in raw["devices"]]
+        if (len(normalized["devices"]) != len(raw["devices"])
+                or len(normalized["cables"]) != len(raw.get("cables", []))
+                or len([value for value in ids if value]) != len({value for value in ids if value})):
+            return empty_network(), False
+        return normalized, True
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError):
         quarantine_network_file(target)
         return empty_network(), False
@@ -255,7 +270,16 @@ def load_network(path: Path | None = None) -> dict[str, Any]:
     return data
 
 
-def save_network(data: dict[str, Any], path: Path | None = None) -> None:
+def network_fingerprint(path: Path | None = None) -> str:
+    """Fingerprint the exact stored bytes, including the absent-file state."""
+    target = path or network_file()
+    try:
+        return hashlib.sha256(target.read_bytes()).hexdigest()
+    except FileNotFoundError:
+        return "missing"
+
+
+def save_network(data: dict[str, Any], path: Path | None = None, *, expected_fingerprint: str | None = None) -> None:
     """Speichert die Karte ohne Zugangsdaten über eine Zwischendatei.
 
     Args:
@@ -265,12 +289,25 @@ def save_network(data: dict[str, Any], path: Path | None = None) -> None:
     target = path or network_file()
     target.parent.mkdir(parents=True, exist_ok=True)
     payload = normalize_network(data)
-    tmp = target.with_name(target.name + ".tmp")
-    tmp.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    tmp.replace(target)
+    lock = target.with_name(target.name + ".lock")
+    lock_fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    tmp: str | None = None
+    try:
+        os.close(lock_fd)
+        if expected_fingerprint is not None and network_fingerprint(target) != expected_fingerprint:
+            raise OSError("Network map changed on disk; reload before saving")
+        fd, tmp = tempfile.mkstemp(prefix=target.name + ".", suffix=".tmp", dir=target.parent)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(payload, stream, ensure_ascii=False, indent=2)
+            stream.write("\n")
+        os.replace(tmp, target)
+    finally:
+        if tmp is not None:
+            try:
+                os.unlink(tmp)
+            except FileNotFoundError:
+                pass
+        lock.unlink()
 
 
 def find_device(data: dict[str, Any], device_id: str) -> dict[str, Any] | None:

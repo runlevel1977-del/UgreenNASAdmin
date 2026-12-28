@@ -1,6 +1,6 @@
 ﻿# Ugreen NAS Admin
 
-Desktop **control center** for an **Ugreen (and compatible) NAS** over **SSH**: **Network map** as the start tab (devices, symbols and cabling, without passwords), **Dashboard** with live metrics (incl. **UGOS API** storage tile), **scripts** and cron planner, **Explorer**, **NAS ↔ NAS** SMB copy, **network devices**, **Docker**, **Runlevel Apps**, **system health** / Telegram guard, **Login Track** (client-IP access log: SSH, SMB, UGOS app/web, live/history, sort, export, optional IP block), **NAS management** (power/WoL, **UGOS power scheduler**, HDD spin-down, scheduled shutdown, USB eject, SMART, RAID/trim/scrub, SSH drop-in, services + **`.slog` logs**, **network read-only**, NGINX, earlyOOM, Samba, LED/beeper), **storage**, **ACL**, **snapshots**, dedicated **Backup** tab (**Docker+scripts**, **user data**, **full data exports**; destinations **NAS / PC folder / USB on the NAS / second NAS SMB**; **cron scheduling on the NAS** without leaving a PC running), **Settings**, **App Entwicklung und Wünsche**, plus optional Telegram/Email notifications. The UI is available in many languages; switch in **Settings** (and often the status bar).
+Desktop **control center** for an **Ugreen (and compatible) NAS** over **SSH**: **Network map** as the start tab (devices, symbols and cabling, without passwords), **Dashboard** with live metrics (incl. **UGOS API** storage tile), **scripts** and cron planner, **Explorer**, **NAS ↔ NAS** SMB copy, **network devices**, **Docker**, **Runlevel Apps**, **system health** / Telegram guard, **Login Track** (client-IP access log: SSH, SMB, UGOS app/web, live/history, sort, export, optional IP block), **NAS management** (power/WoL, **UGOS power scheduler**, HDD spin-down, scheduled shutdown, USB eject, SMART, RAID/trim/scrub, SSH drop-in, services + **`.slog` logs**, **network read-only**, NGINX, earlyOOM, Samba, LED/beeper), **storage**, **ACL**, **snapshots**, dedicated **Backup** tab (**Docker+scripts**, **user data**, **full data exports**; destinations **NAS / PC folder / USB on the NAS**; **cron scheduling on the NAS** without leaving a PC running), **Settings**, **App Entwicklung und Wünsche**, plus optional Telegram/Email notifications. The UI is available in many languages; switch in **Settings** (and often the status bar).
 
 **This file** is the README of the **public GitHub repository** ([UgreenNASAdmin](https://github.com/runlevel1977-del/UgreenNASAdmin)). The step-by-step guide below is in **English + German**, including an **extended Backup chapter** — release notes in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -25,10 +25,11 @@ Desktop **control center** for an **Ugreen (and compatible) NAS** over **SSH**: 
 
 **Auto-update:** When a newer release is on GitHub, the app downloads `UgreenNASAdmin_setup_*.exe`, verifies an **Ed25519 signature** (`.sig` asset, key embedded in the app), **signed update metadata** (installer identity + version), and the **SHA-256** digest, then runs the installer (ℹ Info → **Check for updates**).
 
-### Unreleased / upcoming
+### Public 23.8.93
 
-- **Ugreen NAS Admin 23.8.92:** new first tab **Network map**. The app starts there. It shows devices, symbols and cabling. The symbols stay centered in the start window and when maximized. If the group is larger than the view, every device stays reachable. Image search sends the model text to Bing, UGREEN and, for QNAP, to qnap.com. Passwords and login data are not stored on this tab.
-- **Deutsch:** Ugreen NAS Admin **23.8.92** hat den neuen ersten Tab **Netzwerkkarte**. Die App startet dort. Sichtbar sind Geräte, Symbole und Verkabelung. Die Symbole liegen mittig, im Startfenster und maximiert. Ist die Gruppe größer als die Fläche, bleiben alle Geräte erreichbar. Die Bildsuche sendet den Modelltext an Bing, UGREEN und bei QNAP an qnap.com. Passwörter und Zugangsdaten gehören nicht zu diesem Tab.
+- Explorer navigation and Unicode names are corrected. NAS downloads use up to three bundled SSH streams. Single and ZIP uploads preserve the UGOS archive bit. Backup, Telegram, cron and configuration fixes are listed in the [changelog](CHANGELOG.md).
+
+### Unreleased / upcoming
 
 - **Ugreen NAS Admin Pro 0.8.28:** the built-in manual now explains every button: what it does, what to fill in, what you press, and what appears next.
 - **Deutsch:** Pro **0.8.28** erklärt im Handbuch jeden Knopf: was er macht, was du einträgst, was du drückst und was danach kommt.
@@ -332,7 +333,7 @@ The **sidebar** matches the main areas (top to bottom). Use it to switch **tabs*
 10. **Storage** — volumes, shares, top folders, disk imaging/restore (dangerous).  
 11. **Users (ACL)** — inspect path permissions, chmod/chown helpers.  
 12. **Snapshots** — btrfs/ZFS/Snapper where available.  
-13. **Backup** — create **archives on the NAS** (or copy to **PC** / **USB stick on the NAS** / **second NAS** via SMB profile); **schedule** recurring jobs with **cron on the NAS** (see detailed section).  
+13. **Backup** — create **archives on the NAS**, copy to a **PC** or use a **USB drive on the NAS**. Schedule recurring jobs with **cron on the NAS**.
 14. **Settings** — connection profiles, language, paths, Telegram/SMTP, script notifications, SMB peers.
 
 ### Dashboard
@@ -520,7 +521,7 @@ You need: a **Telegram** account, one **bot token**, and your **chat id** (or gr
 
 ### 10) Backup & restore
 
-**Purpose:** This is the tab most people use for **practical data safety** without learning shell tar/rsync by hand. The app builds **compressed archives on the NAS** (or copies them to your **PC** or an **external USB drive plugged into the NAS**, or stages toward a **second NAS** profile), and can **install scheduled jobs** so backups run at night when the **PC is off**.
+**Purpose:** This is the tab most people use for **practical data safety** without learning shell tar/rsync by hand. The app builds **compressed archives on the NAS** (or copies them to your **PC** or an **external USB drive plugged into the NAS**), and can **install scheduled jobs** so backups run at night when the **PC is off**.
 
 #### What you can back up (three main actions)
 
@@ -544,7 +545,7 @@ Pick the **destination mode** in the UI (labels may vary slightly by language):
 - **PC** — choose a **folder on your Windows PC**; after the NAS finishes building the archive, the app **pulls** a copy down. Optional checkbox: **delete the archive on the NAS after a successful PC copy** to save space (read it carefully — it deletes the NAS copy).  
 - **USB** — **USB mass storage mounted on the NAS**. Use **Refresh lists** so the app discovers mount points; pick the stick from the dropdown. Practical for **air‑gapped** or off-site rotations.  
 
-For **another Ugreen/QNAP/SMB NAS** as a destination, configure **SMB peer profiles** in **Settings** (same profiles as **NAS ↔ NAS**). Then select that profile where the Backup tab offers **second NAS** / SMB target wording — the archive is prepared on your primary NAS first, then shipped per the workflow (exact status text appears in the log).
+For a copy on another NAS, create the archive locally or on the PC, then use **NAS ↔ NAS** SMB copy. The Backup tab currently writes to the connected NAS, PC folder or NAS-mounted USB.
 
 **Scheduled backups (lower part of the tab):**
 
@@ -615,7 +616,7 @@ python ugreen_nas_admin.py
 
 **Sicherheit:** Viele Aktionen erfordern oben **„Volle Rechte“**. Ohne Freigabe bleiben gefährliche Schritte deaktiviert. Nach Wartung wieder **einschränken**.
 
-**Wenn ihr vor allem Daten sichern wollt** (Homes, Docker, automatisch nachts ohne PC): zuerst **Abschnitt 10) Backup & Wiederherstellen** unten lesen — dort stehen Archive, **Ziele (NAS / PC / USB / Zweit-NAS)** und **Cron auf dem NAS** ausführlich.
+**Wenn ihr vor allem Daten sichern wollt** (Homes, Docker, automatisch nachts ohne PC): zuerst **Abschnitt 10) Backup & Wiederherstellen** unten lesen — dort stehen Archive, **Ziele (NAS / PC / USB)** und **Cron auf dem NAS** ausführlich.
 
 **Reihenfolge der Tabs (Hauptbereich)** — in der **Seitenleiste** dieselbe Reihenfolge per Icon erreichbar:
 
@@ -631,7 +632,7 @@ python ugreen_nas_admin.py
 10. **Speicher** — Volumes, Freigaben, Platz-Top, Imaging/Wiederherstellung.  
 11. **Benutzer (ACL)** — Rechte/ chmod-chown-Helfer.  
 12. **Snapshots** — btrfs/ZFS/Snapper je nach System.  
-13. **Backup & Wiederherstellen** — **Docker+Skripte**, **Nutzerdaten**, **alle Nutzerdaten** als Archive; Ziel **NAS-intern**, **PC-Ordner**, **USB am NAS** oder **Zweit-NAS (SMB)**; **geplante Aufträge per Cron auf dem NAS** (PC kann aus sein) — Details im Abschnitt **10)**.  
+13. **Backup & Wiederherstellen** — **Docker+Skripte**, **Nutzerdaten**, **alle Nutzerdaten** als Archive; Ziel **NAS-intern**, **PC-Ordner**, **USB am NAS**; **geplante Aufträge per Cron auf dem NAS** (PC kann aus sein) — Details im Abschnitt **10)**.
 14. **Settings** — Verbindung, Sprache, Pfade, Telegram/SMTP, Benachrichtigungen, SMB-Peers.
 
 Darunter in der Sidebar: **Hilfswerkzeuge** (z. B. alles neu laden) sowie (je nach Version) **Webcam** und **Live Monitor**.
@@ -803,7 +804,7 @@ Je nach Kombobox (Bezeichnung leicht sprachabhängig):
 - **PC** — Ordner unter **Windows** wählen; nach dem Bau auf dem NAS holt die App die Datei auf den PC. Optional: **Nach erfolgreicher PC-Kopie Archiv auf dem NAS löschen** (stellt Platz frei — **genau lesen**, es löscht die NAS-Kopie).  
 - **USB** — **USB-Massenspeicher, am NAS gemountet**. Erst **Listen aktualisieren**, dann Mountpunkt aus der Liste wählen; gut für **Offline-Rotation**.  
 
-**Zweites NAS:** In **Settings** die **SMB-Peer-Profile** anlegen (dieselben wie beim Tab **NAS ↔ NAS**). Im Backup-Tab das passende Profil wählen, wenn die UI **„anderes NAS“** / SMB-Ziel anbietet — Ablauf und Status stehen im **Protokoll** des Tabs.
+**Zweites NAS:** Das Archiv zunächst lokal oder auf dem PC erstellen und anschließend über **NAS ↔ NAS** per SMB kopieren. Der Backup-Tab sichert auf das verbundene NAS, einen PC-Ordner oder ein am NAS eingehängtes USB-Laufwerk.
 
 #### Geplante Backups (unterer Bereich im Tab)
 

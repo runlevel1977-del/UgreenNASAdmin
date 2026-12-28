@@ -7,7 +7,7 @@ import hashlib,os,pwd,stat,sys,uuid
 def read_metadata(fd):
     attributes = {}
     for key in os.listxattr(fd):
-        if not (key.startswith('user.') or key in ('system.posix_acl_access', 'security.selinux')):
+        if not (key.startswith('user.') or key in ('system.posix_acl_access', 'security.selinux', 'ug.archive_bit')):
             raise ValueError('Cannot safely preserve metadata ' + repr(key) +
                              '; original kept. Upload under a new filename and review permissions.')
         attributes[key] = os.getxattr(fd, key)
@@ -87,7 +87,13 @@ try:
         os.fchown(output.fileno(), before.st_uid if before else owner.pw_uid, before.st_gid if before else owner.pw_gid)
         os.fchmod(output.fileno(), (before.st_mode & 0o777) if before else 0o600)
         for attribute, value in attributes.items():
-            os.setxattr(output.fileno(), attribute, value)
+            try:
+                os.setxattr(output.fileno(), attribute, value)
+            except OSError:
+                if attribute != 'ug.archive_bit' or os.getxattr(output.fileno(), attribute) != value:
+                    raise
+            if attribute == 'ug.archive_bit' and os.getxattr(output.fileno(), attribute) != value:
+                raise ValueError('UGOS archive bit could not be preserved; original kept')
         # A concurrent ACL change must not be silently replaced by the captured ACL.
         if before is not None:
             original = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)

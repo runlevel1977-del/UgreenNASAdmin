@@ -96,6 +96,7 @@ class UploadDirectoryTests(unittest.TestCase):
         ui = MixinTransfer()
         ui.entry_user = Mock()
         ui.entry_user.get.return_value = "synthetic-user"
+        ui._ssh_conn_now = lambda: ("", "synthetic-user", "", {})
         ui._ssh_sudo_bash = Mock()
         ui._ssh_sudo_exec_standalone = Mock()
         session = object()

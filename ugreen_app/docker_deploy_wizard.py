@@ -380,3 +380,11 @@ def list_bind_host_paths(text: str) -> list[str]:
     for m in re.finditer(r"^\s*source:\s*(/\S+)\s*$", text, re.MULTILINE):
         paths.append(m.group(1).strip())
     return _uniq_preserve([p for p in paths if p and not p.startswith("/var/lib/docker")])
+
+
+def contains_default_password(content: str) -> bool:
+    """Identify known catalog password placeholders before deployment."""
+    return bool(re.search(
+        r"(?im)\b[A-Z0-9_]*(?:PASSWORD|PASSWD|PASS|TOKEN|SECRET|API_KEY)\s*[:=]\s*[\"']?change_me[A-Za-z0-9_-]*\b",
+        content,
+    ))

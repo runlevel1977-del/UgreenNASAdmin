@@ -52,7 +52,7 @@ from ugreen_app.mixin_wishes import MixinWishes
 from ugreen_app.mixin_network_map import MixinNetworkMap
 from ugreen_app.i18n import cron_mappings_for_lang, translate
 
-__version__ = "23.8.92"
+__version__ = "23.8.93"
 
 class NASManager(
     MixinSafetyLock,
@@ -79,6 +79,7 @@ class NASManager(
 ):
     def __init__(self, root):
         self.root = root
+        self._ssh_tls = threading.local()
         self._app_version = __version__
         self.ui_lang = self._load_ui_lang_from_disk()
         self.stable_cron_path = "/etc/cron.d/papa_jobs"

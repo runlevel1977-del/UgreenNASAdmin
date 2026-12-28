@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import logging
 import posixpath
 import shutil
 import shlex
@@ -110,24 +111,27 @@ class MixinExplorer:
     def _explorer_parse_ls_long_line(self, line):
         return nas_utils.explorer_parse_ls_long_line(line)
 
-    def _nas_fetch_dir_sizes_thread(self, seq, paths):
+    def _nas_fetch_dir_sizes_thread(self, seq, paths, connection):
+        """Measure sizes on a separate SSH session so navigation stays responsive."""
         if not paths:
             return
-        for i in range(0, len(paths), 32):
-            if seq != self._nas_dir_fetch_seq:
-                return
-            batch = paths[i : i + 32]
-            args = " ".join(shlex.quote(p) for p in batch)
-            out = self.run_ssh_cmd(f"LC_ALL=C du -sk {args} 2>/dev/null", False, update_status=False)
-            if nas_utils.looks_like_ssh_error_output(out):
-                continue
-            for line in out.splitlines():
-                pr = nas_utils.parse_du_sk_line(line)
-                if not pr:
-                    continue
-                sz, rawp = pr
-                self._nas_dir_size_cache[self._normalize_nas_tree_path(rawp)] = sz
-            self.root.after(0, self._refresh_visible_nas_size_cells)
+        host, user, password, auth = connection
+        manager = nas_ssh.SSHManager()
+        try:
+            for i in range(0, len(paths), 32):
+                if seq != self._nas_dir_fetch_seq:
+                    return
+                args = " ".join(shlex.quote(p) for p in paths[i:i + 32])
+                out = manager.run(host, user, password, f"LC_ALL=C du -sk {args} 2>/dev/null",
+                                  **auth, command_timeout=30)
+                for line in out.splitlines():
+                    parsed = nas_utils.parse_du_sk_line(line)
+                    if parsed:
+                        size, path = parsed
+                        self._nas_dir_size_cache[self._normalize_nas_tree_path(path)] = size
+                self.root.after(0, self._refresh_visible_nas_size_cells)
+        finally:
+            manager.close()
 
     def _refresh_visible_nas_size_cells(self):
         for tr in (self.tree, getattr(self, "tree_n2n_ugreen", None)):
@@ -229,6 +233,23 @@ class MixinExplorer:
         except Exception:
             pass
 
+    def _nas_tree_double_click(self, tree, path_label, event):
+        """Open folders from their labels even when selection consumes clicks."""
+        item = tree.identify_row(event.y)
+        if not item or "indicator" in str(tree.identify_element(event.x, event.y)):
+            return "break"
+        values = tree.item(item, "values")
+        if not values or values[0] not in (self._explorer_type("folder"), self._explorer_type("drive")):
+            return "break"
+        tree.focus(item)
+        opened = str(tree.item(item, "open")).lower() in ("1", "true", "yes")
+        if opened:
+            tree.item(item, open=False)
+        else:
+            self._nas_explorer_on_expand_tree(tree, path_label, event)
+            tree.item(item, open=True)
+        return "break"
+
     def on_tree_expand(self, event):
         self._nas_explorer_on_expand_tree(self.tree, getattr(self, "lbl_explorer_path", None), event)
 
@@ -242,15 +263,24 @@ class MixinExplorer:
             tree.delete(c)
 
         load_ph = tree.insert(item, tk.END, text=self.t("explorer.loading"))
+        connection = self._ssh_capture_conn()
 
         def worker():
-            res = self.run_ssh_cmd(f"LC_ALL=C ls -lnApQ {shlex.quote(p)}", False, update_status=False)
+            self._ssh_bind_thread(connection)
+            try:
+                result = self.run_ssh_cmd_ex(f"LC_ALL=C ls -lnApQ -- {shlex.quote(p)}", False, update_status=False)
+                res = result.output
+                error = "" if result.ok else (res or "SSH")
+            except (OSError, RuntimeError, ValueError) as exc:
+                res, error = "", str(exc)
 
             def apply_listing():
-                if not tree.exists(item):
+                if not tree.exists(item) or not tree.exists(load_ph):
                     return
-                if tree.exists(load_ph):
-                    tree.delete(load_ph)
+                tree.delete(load_ph)
+                if error:
+                    tree.insert(item, tk.END, text=self.t("ssh.error", err=error[:300]))
+                    return
                 self._nas_dir_fetch_seq += 1
                 seq = self._nas_dir_fetch_seq
                 folder_paths = []
@@ -280,7 +310,7 @@ class MixinExplorer:
                         )
                 self._explorer_update_breadcrumb_for_tree(tree, path_label)
                 if folder_paths:
-                    threading.Thread(target=self._nas_fetch_dir_sizes_thread, args=(seq, folder_paths), daemon=True).start()
+                    threading.Thread(target=self._nas_fetch_dir_sizes_thread, args=(seq, folder_paths, connection), daemon=True).start()
 
             self.root.after(0, apply_listing)
 
@@ -424,7 +454,7 @@ class MixinExplorer:
                 ("postgres",),
                 _mk(
                     "postgres",
-                    ports=["5432:5432"],
+                    ports=["127.0.0.1:5432:5432"],
                     env=["POSTGRES_DB=appdb", "POSTGRES_USER=appuser", "POSTGRES_PASSWORD=change_me"],
                     volumes=["/volume1/docker/postgres:/var/lib/postgresql/data"],
                 ),
@@ -433,7 +463,7 @@ class MixinExplorer:
                 ("mariadb",),
                 _mk(
                     "mariadb",
-                    ports=["3306:3306"],
+                    ports=["127.0.0.1:3306:3306"],
                     env=["MARIADB_DATABASE=appdb", "MARIADB_USER=appuser", "MARIADB_PASSWORD=change_me", "MARIADB_ROOT_PASSWORD=change_me_root"],
                     volumes=["/volume1/docker/mariadb:/var/lib/mysql"],
                 ),
@@ -442,7 +472,7 @@ class MixinExplorer:
                 ("mysql",),
                 _mk(
                     "mysql",
-                    ports=["3306:3306"],
+                    ports=["127.0.0.1:3306:3306"],
                     env=["MYSQL_DATABASE=appdb", "MYSQL_USER=appuser", "MYSQL_PASSWORD=change_me", "MYSQL_ROOT_PASSWORD=change_me_root"],
                     volumes=["/volume1/docker/mysql:/var/lib/mysql"],
                 ),
@@ -451,7 +481,7 @@ class MixinExplorer:
                 ("redis",),
                 _mk(
                     "redis",
-                    ports=["6379:6379"],
+                    ports=["127.0.0.1:6379:6379"],
                     command="redis-server --appendonly yes",
                     volumes=["/volume1/docker/redis:/data"],
                 ),
@@ -460,7 +490,7 @@ class MixinExplorer:
                 ("mongo",),
                 _mk(
                     "mongo",
-                    ports=["27017:27017"],
+                    ports=["127.0.0.1:27017:27017"],
                     env=["MONGO_INITDB_ROOT_USERNAME=admin", "MONGO_INITDB_ROOT_PASSWORD=change_me"],
                     volumes=["/volume1/docker/mongo:/data/db"],
                 ),
@@ -1440,6 +1470,14 @@ class MixinExplorer:
                 content = _ddw.apply_docker_vars(content, vl, vals)
                 self.log(self.t("docker.wizard.log_applied"))
 
+            if _ddw.contains_default_password(content):
+                messagebox.showwarning(
+                    self.t("msg.docker_status"),
+                    "Bitte zuerst die voreingestellten Passwörter ersetzen."
+                    if getattr(self, "ui_lang", "de") == "de" else
+                    "Replace the default passwords before deploying.",
+                )
+                return
             is_yaml = content.startswith("version:") or "services:" in content or content.lstrip().startswith("services:")
 
             deploy_yaml = ""
@@ -2401,7 +2439,7 @@ class MixinExplorer:
                         except OSError:
                             continue
             except OSError as err:
-                self.root.after(0, lambda: self._explorer_local_listdir_failed(token, cwd, err))
+                self.root.after(0, lambda error=err: self._explorer_local_listdir_failed(token, cwd, error))
                 return
             self.root.after(0, lambda: self._explorer_local_apply_scandir(token, cwd, entries))
 
@@ -2548,35 +2586,49 @@ class MixinExplorer:
         return self._nas_expand_tree_selection_to_download_pairs(self.tree, extensions)
 
     def _nas_expand_tree_selection_to_download_pairs(self, tree, extensions: tuple[str, ...] = ()):
+        selection = self._nas_download_selection_snapshot(tree)
+        return self._nas_expand_download_selection(selection, extensions)
+
+    def _nas_download_selection_snapshot(self, tree):
+        """Read tree selection on the UI thread before starting SSH work."""
+        selection = []
+        file_type = self._explorer_type("file")
+        folder_types = (self._explorer_type("folder"), self._explorer_type("drive"))
+        for item_id in tree.selection():
+            vals = tree.item(item_id, "values")
+            if file_type in vals:
+                selection.append((self.get_full_path_for_tree(tree, item_id), "file"))
+            elif any(kind in vals for kind in folder_types):
+                selection.append((self.get_full_path_for_tree(tree, item_id), "folder"))
+        return selection
+
+    def _nas_expand_download_selection(self, selection, extensions=(), cancel_event=None):
         from ugreen_app.transfer_filter import name_matches
 
-        sel = tree.selection()
         pairs = []
         seen_remote = set()
         folder_match = 0
         folder_skip = 0
-        for item_id in sel:
-            path = self.get_full_path_for_tree(tree, item_id)
-            vals = tree.item(item_id, "values")
-            if self._explorer_type("file") in vals:
+        for path, kind in selection:
+            if cancel_event is not None and cancel_event.is_set():
+                raise RuntimeError("Download abgebrochen")
+            if kind == "file":
                 if path not in seen_remote:
                     seen_remote.add(path)
                     pairs.append((path, os.path.basename(path)))
-            elif self._explorer_type("folder") in vals or self._explorer_type("drive") in vals:
+            elif kind == "folder":
                 base = path.rstrip("/")
                 base_name = posixpath.basename(base) or "download"
-                # Kein sudo für find: sudo/stderr-Zeilen verfälschen sonst die Dateiliste.
-                res = self.run_ssh_cmd(f"find {shlex.quote(base)} -type f 2>/dev/null", False)
-                for line in res.splitlines():
-                    line = line.strip()
-                    lo = line.lower()
-                    if (
-                        not line
-                        or line.startswith("find:")
-                        or "password for" in lo
-                        or "[sudo]" in lo
-                        or not line.startswith("/")
-                    ):
+                result = self.run_ssh_cmd_ex(
+                    f"find {shlex.quote(base)} -type f -print0",
+                    False, update_status=False, long_running=True,
+                )
+                if not result.ok:
+                    raise OSError(result.output or f"Ordner konnte nicht gelesen werden: {base}")
+                for line in result.output.split("\0"):
+                    if cancel_event is not None and cancel_event.is_set():
+                        raise RuntimeError("Download abgebrochen")
+                    if not line.startswith("/"):
                         continue
                     if extensions and not name_matches(posixpath.basename(line), extensions):
                         folder_skip += 1
@@ -2668,7 +2720,57 @@ class MixinExplorer:
             if asked is None:
                 return
             extensions = asked
-        pairs, match, skip = self._nas_expand_selection_to_download_pairs(extensions)
+        selection = self._nas_download_selection_snapshot(self.tree)
+        if any(kind == "folder" for _, kind in selection):
+            self._prepare_nas_download(selection, extensions)
+            return
+        self._finish_nas_download_selection(self._nas_expand_download_selection(selection, extensions), extensions)
+
+    def _prepare_nas_download(self, selection, extensions):
+        """Enumerate folders off the UI thread and show preparation immediately."""
+        connection = self._ssh_capture_conn()
+        cancelled = threading.Event()
+        window = tk.Toplevel(self.root)
+        window.title(self.t("msg.download_running_title"))
+        window.transient(self.root)
+        window.geometry("420x120")
+        tk.Label(window, text=self.t("explorer.loading")).pack(pady=12)
+        progress = ttk.Progressbar(window, mode="indeterminate")
+        progress.pack(fill=tk.X, padx=20)
+        progress.start(12)
+
+        def cancel():
+            cancelled.set()
+            window.destroy()
+
+        tk.Button(window, text=self.t("msg.upload_cancel"), command=cancel).pack(pady=8)
+        window.protocol("WM_DELETE_WINDOW", cancel)
+        window.grab_set()
+
+        def worker():
+            self._ssh_bind_thread(connection)
+            result = None
+            error = None
+            try:
+                result = self._nas_expand_download_selection(selection, extensions, cancelled)
+            except (OSError, RuntimeError, ValueError) as exc:
+                error = exc
+
+            def finish():
+                if cancelled.is_set():
+                    return
+                window.destroy()
+                if error is not None:
+                    messagebox.showerror(self.t("msg.download_failed_title"), str(error), parent=self.root)
+                elif result is not None:
+                    self._finish_nas_download_selection(result, extensions)
+
+            self.root.after(0, finish)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _finish_nas_download_selection(self, result, extensions):
+        pairs, match, skip = result
         if not pairs:
             if extensions:
                 self._stop_extension_filter(extensions, match, skip)

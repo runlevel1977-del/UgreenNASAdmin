@@ -70,6 +70,7 @@
   <nav>
     <strong>On this page</strong>
     <a href="#problems">Problems</a>
+    <a href="#security">Security check</a>
     <a href="#logs">Logs</a>
     <a href="#live">Live tail</a>
     <a href="#console">Console</a>
@@ -146,6 +147,20 @@
       <li><strong>Full (tester, unfiltered)</strong> — tester license only: every preset without size limits, including full logs, journal, and SMART</li>
     </ul>
     <p>Logs and dumps always use the active NAS. The download folder is shared by all profiles.</p>
+  </section>
+
+  <section id="security">
+    <h2>Security check</h2>
+    <p>A read-only check of the active NAS and, when you enter the login, a Speedport Smart 4 or a FRITZ!Box. The page does not change the router or the NAS. Next to the router login a real traffic light shows red, yellow or green, plus the percent. Each finding is a line with a coloured lamp, and the same run is shown as text.</p>
+    <ul>
+      <li>The NAS is read over SSH from the active profile: listening ports, firewall hints, SSH root and password login, IPv6, Docker ports, the default route, DNS, and whether HTTPS can leave the NAS. The UGOS API adds the installed version, whether an update is waiting, and whether 2FA is on.</li>
+      <li>Speedport Smart 4: device password, unofficial status pages. Close the router web page first; the Speedport allows one session. A firmware update can break this path. Port forwards and the public IP need the page token from the router HTML.</li>
+      <li>FRITZ!Box: TR-064 on port 49000. Turn on <strong>Allow access for applications</strong> under Home Network → Network.</li>
+      <li>The check reports whether a port forward points at the NAS, which NAS ports listen on the LAN, UGREENlink or DDNS hints, WPS, and guest Wi-Fi. NAS updates name the installed version and turn red only when a newer package is waiting. It does not guess passwords and it does not open ports.</li>
+      <li>Live tests from this PC: TCP connect to the NAS ports, IPv6 on the LAN, HTTPS certificate and TLS versions, HTTP redirect and security headers, SSH handshake, SMBv1, SMB signing, guest or anonymous SMB/FTP/rsync without a password list, and a read-only UPnP search. The next run compares ports, forwards and certificates with the previous one.</li>
+      <li>The router password stays in the Windows vault when the vault is available.</li>
+      <li>A phone on mobile data remains the outside counter-check. After the run the page shows the public IPv4, the NAS IPv6 and the ports to try. The app sits on the home network.</li>
+    </ul>
   </section>
 
   <section id="storage">
@@ -254,7 +269,7 @@
       <li><strong>Import from main app</strong> copies connection data from Ugreen NAS Admin.</li>
       <li>UGOS API port and HTTPS. UGREEN default is 9443. Storage, Technician, Lab, and the dashboard use this port.</li>
       <li>SSH remembers the first host key and stops if the key changes. UGOS HTTPS remembers the certificate after the fingerprint is confirmed. Both can be forgotten in Settings.</li>
-      <li>The NAS password and the Telegram token for developer reports stay in the Windows vault when it is available. The settings file does not keep those secrets.</li>
+      <li>The NAS password, the router password from the security check, and the Telegram token for developer reports stay in the Windows vault when it is available. The settings file does not keep those secrets.</li>
       <li><strong>Check for updates</strong> looks only at the Pro GitHub release channel. The download is checked for size and redirects. The installer starts only after signed release metadata. A valid license is required.</li>
       <li>The license file is <code>pro_entitlement.json</code>, bound to this PC’s fingerprint. A new PC needs a new request.</li>
     </ul>

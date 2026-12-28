@@ -1,5 +1,53 @@
 # Changelog — Ugreen NAS Admin
 
+## 23.8.93 — 2026-12-28
+
+### Deutsch
+
+- **Explorer:** NAS-Unterordner lassen sich über ihre Namen öffnen. Umlaute und Sonderzeichen in Dateinamen werden korrekt gelesen. Ordnerlisten und Größenberechnungen blockieren sich nicht mehr gegenseitig.
+- **Downloads:** Dateien werden in bis zu drei parallelen SSH-Archivströmen gebündelt. Die App prüft die empfangene Größe beim Lesen und veröffentlicht Dateien erst nach erfolgreichem Archivabschluss. Verkürzte Übertragungen werden wiederholt.
+- **Uploads:** Einzel- und ZIP-Uploads erhalten das UGOS-Attribut `ug.archive_bit`. Ist es schreibgeschützt, muss die neue Datei bereits denselben Wert haben. Andernfalls bleibt das Original erhalten.
+- **Backups:** PC-Kopien werden vor dem Löschen der NAS-Kopie per SHA-256 verglichen. Laufende Aufträge behalten das ursprüngliche NAS und die beim Start gewählte Löschfreigabe. Die Zielauswahl für ein zweites NAS wird berücksichtigt.
+- **Cron und Netzwerkkarte:** Fremde Cronzeilen und parallele Änderungen bleiben erhalten. Unveränderte Karten werden beim Schließen nicht neu geschrieben.
+- **Telegram und Einstellungen:** Gelöschte Zugangsdaten werden nicht wiederverwendet. Fehlgeschlagene Warnungen können erneut gesendet werden. Ungültige Zahlen und fehlgeschlagene NAS-Synchronisierung werden gemeldet.
+- **Sicherheit:** Docker-Vorgabepasswörter werden abgewiesen. SSH-Ausgaben und UGOS-Antworten sind begrenzt. Profil- und Vertrauensdaten bleiben bei Verzeichniswechseln zugeordnet.
+- **Tests:** Regressionen für Explorer, Transfers, Metadaten, Backups und Konfiguration ergänzt.
+
+### English
+
+- **Explorer:** Open NAS subfolders by their names. Unicode and special characters are decoded correctly. Directory listings and size scans no longer block each other.
+- **Downloads:** Files stream in up to three parallel SSH archives. Sizes are checked while reading and files are published after a successful archive exit. Truncated transfers are retried.
+- **Uploads:** Single-file and ZIP uploads preserve the UGOS `ug.archive_bit` attribute. If it is read-only, the new file must already have the same value. Otherwise the original remains intact.
+- **Backups:** PC copies are compared by SHA-256 before deleting the NAS copy. Running jobs retain their original NAS and deletion permission. The selected second NAS is respected.
+- **Cron and network map:** Unrelated cron lines and concurrent changes are preserved. Unchanged maps are not rewritten on close.
+- **Telegram and settings:** Deleted credentials are not reused. Failed alerts can be retried. Invalid numbers and failed NAS synchronization are reported.
+- **Security:** Docker default passwords are rejected. SSH output and UGOS responses are bounded. Profiles stay associated with their trust data when directories change.
+- **Tests:** Added regression coverage for Explorer, transfers, metadata, backups and configuration.
+
+## Ugreen NAS Admin Pro — Sicherheitscheck
+
+### Deutsch
+
+- Neuer Tab **Sicherheitscheck** in der Pro-Seitenleiste, unter Probleme.
+- Der Lauf liest das aktive NAS über SSH und, wenn möglich, die UGOS-API: Ports, Firewall, Updates, SSH, Route und Ausgang ins Internet.
+- Speedport Smart 4 und FRITZ!Box können mit Adresse und Passwort gelesen werden. Portfreigaben auf das NAS machen die Ampel unsicher.
+- Die Seite ändert nichts am Router und nichts am NAS. Das Router-Passwort liegt im Windows-Tresor, sobald der Tresor da ist.
+- Die Gesamtanzeige ist eine echte Ampel mit Prozentzahl neben den Router-Zugangsdaten. Jede Zeile hat ein farbiges Licht.
+- NAS-Updates lesen den UGOS-Status (`current_stat`). Die installierte Version steht in der Zeile. Rot nur bei einem wirklich neueren Paket.
+- Der Check liest zusätzlich 2FA, SSH-Root und SSH-Passwort, IPv6, Docker-Ports sowie am Speedport öffentliche IP, Portfreigaben mit Seitentoken, WPS und ob Ports Richtung Internet aktiv sind.
+- Echte Tests vom PC: Verbindung zu den NAS-Ports, IPv6 im LAN, HTTPS/Zertifikat/TLS, HTTP-Umleitung und Header, SSH-Handshake, SMBv1, SMB-Signatur, Gast ohne Passwortliste, anonymes FTP, rsync ohne Konto, UPnP nur lesen, Router-HTTP. Der Handy-Kasten nennt IPv4, IPv6 und Ports für den Außentest. Der nächste Lauf vergleicht Ports, Freigaben und Zertifikate mit dem vorherigen.
+
+### English
+
+- New **Security check** tab in the Pro sidebar, under Problems.
+- The run reads the active NAS over SSH and, when possible, the UGOS API: ports, firewall, updates, SSH, route, and outbound internet.
+- Speedport Smart 4 and FRITZ!Box can be read with address and password. A port forward to the NAS turns the lamp unsafe.
+- The page changes nothing on the router and nothing on the NAS. The router password stays in the Windows vault when the vault is available.
+- The overall display is a real traffic light with a percent next to the router login. Every line has a coloured lamp.
+- NAS updates read the UGOS status (`current_stat`). The line names the installed version. Red only when a newer package is really waiting.
+- The check also reads 2FA, SSH root and SSH password, IPv6, Docker ports, and on the Speedport the public IP, port forwards with the page token, WPS, and whether ports toward the internet are active.
+- Live tests from this PC: connect to the NAS ports, IPv6 on the LAN, HTTPS/certificate/TLS, HTTP redirect and headers, SSH handshake, SMBv1, SMB signing, guest without a password list, anonymous FTP, rsync without an account, UPnP read-only, router HTTP. The phone box names IPv4, IPv6 and ports for the outside test. The next run compares ports, forwards and certificates with the previous one.
+
 ## 23.8.92 — 2026-12-20
 
 ### Deutsch
@@ -38,7 +86,7 @@ Seit **23.8.89**. Diese Fassung bündelt die Prüfung der freien App. Fehlschlä
 
 - **NAS ↔ NAS:** Löschen gilt nur unter einem Volume, unter Home oder auf einem externen Laufwerk. Die Volume-Wurzel und Systemordner (`/`, `/home`, `/usr`, `/etc` und so weiter) werden abgelehnt. Schlägt `rm` fehl, bleibt der Eintrag im Baum und es kommt eine Fehlermeldung. Vorher stand dort trotzdem „gelöscht“.
 - Die SMB-Verbindung zum zweiten NAS bleibt bestehen, solange ein Scan, eine Ordnerliste oder eine Übertragung läuft. Ein kurzer Wechsel auf einen anderen Tab bricht den Lauf nicht mehr ab.
-- Dateien vom UGREEN-NAS auf das zweite NAS überschreiben vorhandene Dateien nicht. Der neue Name bekommt eine Nummer. Namen mit `..` oder `\` bleiben im gewählten Zielordner.
+- Dateien vom UGREEN-NAS auf das zweite NAS überschreiben vorhandene Dateien nicht. Der neue Name bekommt eine Nummer. Namen mit `..` oder `` bleiben im gewählten Zielordner.
 - Dieselbe Grenze gilt für Downloads auf den PC. Ein abgebrochener Download hinterlässt keine halbe Datei unter dem endgültigen Namen. Eine leere Übertragung ersetzt eine vorhandene lokale Datei nicht durch 0 Byte.
 - Im Explorer behalten Dateinamen führende und abschließende Leerzeichen. `rm`, Verschieben und Kopieren treffen den Eintrag, der im Baum steht.
 - Aufklappen eines Ordners löscht die alten Kinder, bevor die neue Liste kommt. Einträge erscheinen nicht mehr doppelt.
@@ -93,7 +141,7 @@ Since **23.8.89**. This build is the review of the free app. A failed step is no
 
 - **NAS ↔ NAS:** Delete only runs under a volume, under home, or on an external drive. The volume root and system folders (`/`, `/home`, `/usr`, `/etc`, and so on) are refused. If `rm` fails, the tree row stays and an error is shown. Previously the row still said deleted.
 - The SMB session to the second NAS stays up while a scan, a folder listing, or a transfer is running. Switching to another tab for a moment no longer aborts the run.
-- Files copied from the UGREEN NAS to the second NAS do not overwrite existing files. The new name gets a number. Names containing `..` or `\` stay inside the chosen destination folder.
+- Files copied from the UGREEN NAS to the second NAS do not overwrite existing files. The new name gets a number. Names containing `..` or `` stay inside the chosen destination folder.
 - The same bound applies to downloads onto the PC. A cancelled download does not leave a partial file under the final name. An empty transfer does not replace an existing local file with 0 bytes.
 - Explorer names keep leading and trailing spaces. Delete, move, and copy hit the entry that is shown in the tree.
 - Expanding a folder removes the old children before the new listing arrives. Entries no longer appear twice.
@@ -809,11 +857,11 @@ Redeploy Watch / Daily Report / Script-Notify / scheduled backups once, and conf
 
 ### Deutsch
 
-- **Portable (One-Dir):** Einstellungen und Verbindung werden wieder gefunden — Migration aus dem alten `dist/`-Ordner (One-File) bzw. aus `%LOCALAPPDATA%\UgreenNASAdmin\`, wenn der neue Bundle-Ordner leer ist.
+- **Portable (One-Dir):** Einstellungen und Verbindung werden wieder gefunden — Migration aus dem alten `dist/`-Ordner (One-File) bzw. aus `%LOCALAPPDATA%\UgreenNASAdmin`, wenn der neue Bundle-Ordner leer ist.
 
 ### English (short)
 
-- **Portable (one-dir):** Settings and connection are found again — migrates from legacy `dist/` (one-file layout) or `%LOCALAPPDATA%\UgreenNASAdmin\` when the new bundle folder is empty.
+- **Portable (one-dir):** Settings and connection are found again — migrates from legacy `dist/` (one-file layout) or `%LOCALAPPDATA%\UgreenNASAdmin` when the new bundle folder is empty.
 
 ## 23.8.39 — 2026-07-08
 

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import ast
 import ipaddress
 import posixpath
 import re
@@ -299,12 +300,20 @@ def explorer_sanitize_ls_line(line: str) -> str:
 
 
 def _explorer_unquote_ls_name(name: str) -> str:
-    """ls -Q setzt den Namen in Anführungszeichen, damit Leerzeichen erhalten bleiben."""
-    text = name or ""
-    if len(text) >= 2 and text.startswith('"') and text.endswith('"'):
-        inner = text[1:-1]
-        return inner.replace('\\"', '"').replace("\\\\", "\\")
-    return text
+    """Decode GNU ls -Q C-style names, including UTF-8 octal bytes."""
+    match = re.match(r'^"(?:\\.|[^"\\])*"', name)
+    if not match:
+        return name
+    quoted = match.group()
+    try:
+        if quoted.isascii():
+            decoded = ast.literal_eval("b" + quoted).decode("utf-8", "surrogateescape")
+        else:
+            decoded = ast.literal_eval(quoted)
+    except (SyntaxError, ValueError):
+        return name
+    suffix = name[match.end():]
+    return decoded + ("/" if suffix.startswith("/") else "")
 
 
 def explorer_parse_ls_long_line(line: str):
@@ -317,13 +326,13 @@ def explorer_parse_ls_long_line(line: str):
     perm = parts[0]
     size_raw = parts[4]
     name = _explorer_unquote_ls_name(parts[8])
-    if " -> " in name:
+    if perm.startswith("l") and not parts[8].startswith('"') and " -> " in name:
         name = name.split(" -> ", 1)[0]
     is_dir = perm.startswith("d") or name.endswith("/")
     clean_name = name[:-1] if name.endswith("/") else name
     try:
         size_b = int(size_raw)
-    except Exception:
+    except ValueError:
         size_b = 0
     mtime_disp = f"{parts[5]} {parts[6]} {parts[7]}".strip()
     return clean_name, is_dir, size_b, mtime_disp

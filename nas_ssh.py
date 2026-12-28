@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import base64
+from collections import deque
 import hashlib
 import io
 import os
@@ -12,11 +13,13 @@ import stat
 import re
 import shlex
 import threading
+import tempfile
 import uuid
 from dataclasses import dataclass
 from typing import Callable, Optional
 import time
 
+from ugreen_app.local_publish import publish_new_file
 from ugreen_app.root_runtime import ROOT_RUNTIME_DIR, private_runtime_directory_code
 from ugreen_app.ssh_host_keys import (
     HostKeyChangedError,
@@ -139,24 +142,35 @@ def _read_stdout_stderr_with_timeout(
     ch = stdout.channel
     if not isinstance(max_bytes, int) or max_bytes <= 0:
         raise ValueError("Positive SSH output limit required")
-    out_chunks: list[bytes] = []
-    err_chunks: list[bytes] = []
+    out_chunks: deque[bytes] = deque()
+    err_chunks: deque[bytes] = deque()
     total = 0
+    history: deque[tuple[deque[bytes], bytes]] = deque()
 
     def receive(reader, chunks):
         nonlocal total
-        chunk = reader(min(65536, max_bytes - total + 1))
+        chunk = reader(min(65536, max_bytes + 1 if keep_tail else max_bytes - total + 1))
+        if not chunk:
+            return
         chunks.append(chunk)
         total += len(chunk)
-        if total > max_bytes:
-            if not keep_tail:
-                ch.close()
-                raise SSHOutputLimitError(f"SSH output exceeded {max_bytes} bytes; command channel closed")
-            while total > max_bytes and len(chunks) > 1:
-                total -= len(chunks.pop(0))
-            if total > max_bytes and chunks:
-                chunks[0] = chunks[0][-max_bytes:]
-                total = len(chunks[0])
+        if keep_tail:
+            history.append((chunks, chunk))
+            while total > max_bytes:
+                oldest_list, oldest = history[0]
+                excess = total - max_bytes
+                if len(oldest) <= excess:
+                    history.popleft()
+                    oldest_list.popleft()
+                    total -= len(oldest)
+                else:
+                    remaining = oldest[excess:]
+                    oldest_list[0] = remaining
+                    history[0] = (oldest_list, remaining)
+                    total -= excess
+        elif total > max_bytes:
+            ch.close()
+            raise SSHOutputLimitError(f"SSH output exceeded {max_bytes} bytes; command channel closed")
 
     while True:
         if deadline is not None and time.monotonic() > deadline:
@@ -441,55 +455,38 @@ class SSHManager:
 
         remote_cmd = f"/bin/cat {shlex.quote(rp)}"
 
-        def _unlink_quiet(path: str) -> None:
-            try:
-                if path and os.path.isfile(path):
-                    os.unlink(path)
-            except OSError:
-                pass
-
         with self._lock:
             self._ensure_client(
-                host,
-                user,
-                password,
-                ssh_port=ssh_port,
-                ssh_use_key=ssh_use_key,
-                ssh_key_path=ssh_key_path,
-                ssh_key_passphrase=ssh_key_passphrase,
+                host, user, password, ssh_port=ssh_port, ssh_use_key=ssh_use_key,
+                ssh_key_path=ssh_key_path, ssh_key_passphrase=ssh_key_passphrase,
             )
             stdin, stdout, stderr = self._client.exec_command(remote_cmd)
+            staged = None
             try:
                 stdin.close()
-            except Exception:
-                pass
-            cb = max(8192, int(chunk_bytes))
-            tmp_path = lp + ".part"
-            _unlink_quiet(tmp_path)
-            try:
-                with open(tmp_path, "wb") as out_f:
+                fd, staged = tempfile.mkstemp(prefix=".ugreen-", suffix=".partial", dir=os.path.dirname(lp) or ".")
+                written = 0
+                with os.fdopen(fd, "wb") as stream:
                     while True:
-                        chunk = stdout.read(cb)
+                        chunk = stdout.read(max(8192, int(chunk_bytes)))
                         if not chunk:
                             break
-                        out_f.write(chunk)
-                err_msg = stderr.read() or b""
+                        stream.write(chunk)
+                        written += len(chunk)
+                error = stderr.read() or b""
                 code = stdout.channel.recv_exit_status()
                 if code != 0:
-                    snippet = err_msg.strip().decode("utf-8", errors="replace")[:900]
-                    _unlink_quiet(tmp_path)
-                    raise RuntimeError(
-                        snippet or f"pull exit {code}"
-                    )
-            except Exception:
-                _unlink_quiet(tmp_path)
-                raise
-            if not os.path.isfile(tmp_path) or os.path.getsize(tmp_path) <= 0:
-                _unlink_quiet(tmp_path)
-                raise RuntimeError("Downloaded file is empty (remote path inaccessible via exec?).")
-            if os.path.isfile(lp):
-                os.unlink(lp)
-            os.replace(tmp_path, lp)
+                    raise RuntimeError(error.decode("utf-8", errors="replace")[:900] or f"pull exit {code}")
+                if not written or os.path.getsize(staged) != written:
+                    raise RuntimeError("Downloaded file is empty or incomplete")
+                publish_new_file(staged, lp)
+            finally:
+                stdout.channel.close()
+                if staged is not None:
+                    try:
+                        os.unlink(staged)
+                    except FileNotFoundError:
+                        pass
 
     def _remote_home_for_sftp(self, login_user: str) -> str:
         """HOME per SSH (ohne sudo). Fallback /home/<user> bzw. /root — für SFTP-Chroots ohne /tmp."""

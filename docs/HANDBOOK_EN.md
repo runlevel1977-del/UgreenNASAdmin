@@ -177,7 +177,7 @@ On the left is the fixed navigation with all main tabs.
 ### 4.2 Tool buttons at the bottom of the sidebar
 
 - **`Get Pro`**  
-  Opens the **Pro guide in the main area** for **Ugreen NAS Admin Pro** (separate app). **Supporters only** (after a **PayPal** or **GitHub Sponsors** donation) or **selected testers**. **Flow (5 steps):** (1) **Donate** via PayPal or GitHub Sponsors, (2) receive **Pro by email** at the address you specified, (3) **install Pro** and fill in the Activation tab, (4) send **activation request** with text from the Pro app to **`ugna@posteo.de`**, (5) receive **`pro_entitlement.json`** and **import the license**. From Pro 0.8.28 the manual explains every button: what it does, what you fill in first, what you press and what appears next. From Pro 0.8.27 the operating guide is built into the Pro app: **Manual** at the top right, matching the page that is open, in German and English. It is not this handbook of the free app. The window without a valid license (notice, fingerprint text, and the e-mail/Telegram buttons) is always English, regardless of the installer language. In Pro, **Problems & errors** reports real issues only (no UGOS/Docker noise, SMART only on FAIL/critical counters, recent script logs only). On the **Storage** tab: **Backup now** / **Restore** handle **user data** (no `@…` system folders) before/after a disk swap; reinstall apps in UGOS if needed. **What Pro can do** opens an English browser page with the full capability list (Problems, Logs, Live tail, Console, Dumps, Storage, Overview, Watcher, Technician, Care, Settings; Lab and App development for testers only). From Pro **0.8.25** the sidebar has a **Care** tab: restic backup with a checksum and restore only into a new folder, a UPS reading (port 3493, UPS settings stay unchanged), a state saved before a UGOS update and compared afterwards, SMART history with spin-up counts, a VM list with start, shutdown and snapshot (no delete and no forced power-off), and a snapshot-space measurement that reports a large growth. Pro does not delete UGOS snapshots while doing this.
+  Opens the **Pro guide in the main area** for **Ugreen NAS Admin Pro** (separate app). **Supporters only** (after a **PayPal** or **GitHub Sponsors** donation) or **selected testers**. **Flow (5 steps):** (1) **Donate** via PayPal or GitHub Sponsors, (2) receive **Pro by email** at the address you specified, (3) **install Pro** and fill in the Activation tab, (4) send **activation request** with text from the Pro app to **`ugna@posteo.de`**, (5) receive **`pro_entitlement.json`** and **import the license**. From Pro 0.8.28 the manual explains every button: what it does, what you fill in first, what you press and what appears next. From Pro 0.8.27 the operating guide is built into the Pro app: **Manual** at the top right, matching the page that is open, in German and English. It is not this handbook of the free app. The window without a valid license (notice, fingerprint text, and the e-mail/Telegram buttons) is always English, regardless of the installer language. In Pro, **Problems & errors** reports real issues only (no UGOS/Docker noise, SMART only on FAIL/critical counters, recent script logs only). On the **Storage** tab: **Backup now** / **Restore** handle **user data** (no `@…` system folders) before/after a disk swap; reinstall apps in UGOS if needed. **What Pro can do** opens an English browser page with the full capability list (Problems, Security check, Logs, Live tail, Console, Dumps, Storage, Overview, Watcher, Technician, Care, Settings; Lab and App development for testers only). The **Security check** tab reads the router and the NAS only, shows a real traffic light with a percent next to the router login, and changes nothing. NAS updates name the installed version. The check then connects from this PC to the NAS ports and tests HTTPS, SSH, SMB, guest access and UPnP. The phone box names the addresses for the mobile-data test. Speedport Smart 4 and FRITZ!Box are supported. From Pro **0.8.25** the sidebar has a **Care** tab: restic backup with a checksum and restore only into a new folder, a UPS reading (port 3493, UPS settings stay unchanged), a state saved before a UGOS update and compared afterwards, SMART history with spin-up counts, a VM list with start, shutdown and snapshot (no delete and no forced power-off), and a snapshot-space measurement that reports a large growth. Pro does not delete UGOS snapshots while doing this.
 
 - `Update everything`
 Starts an overall refresh of several areas (scripts list, NAS scan, Docker list, health overview, storage tab, …) over **SSH**. Since **v23.8.1** this usually runs as **one batched sudo command** with markers in the response (fewer round trips). If batching fails, the app **falls back** to the older **sequence of single commands**. The same cycle also reads **`/etc/os-release`** (for the **UGOS/OS line** in the header) and the list of active **`*_serv.service`** units on the NAS (for the **service combobox** in **NAS management**).
@@ -1223,6 +1223,8 @@ Deletes selected local files.
 Transfer between right and left side.
 
 Always check both paths visually before transferring.
+
+For multiple NAS files, the app streams batches over up to three SSH connections. File sizes come from archive headers, with no separate SSH request per file. The app checks sizes while reading and publishes files after the archive finishes successfully. Truncated transfers are retried. Previously saved files are not repaired automatically. When folders are selected, the app shows a cancellable preparation step while finding files.
 
 **Only certain file types:** When a folder is part of the transfer, the app asks for extensions. `fits, fit` transfers only those files, including `FITS` or `FIT`. Leave the field empty and press **OK** to take every file. **Cancel** stops the transfer. The part after the last dot counts, so `image.fits` matches and `image.fits.jpg` does not. The confirmation then shows how many files match and how many are skipped. Skipped files stay where they are and are not deleted at the destination. Files you selected one by one are still included. The same field is used for **Upload folder**, **PC → NAS**, **NAS → PC**, and for folders on the **NAS↔NAS** tab.
 
@@ -2671,7 +2673,7 @@ These instructions will take you from the first start to the stable basic config
 3. Test the SSH connection so that it is clear that the base is up and running.
 4. Set a screenshot directory so that you can create documentation immediately if necessary.
 5. Enter Telegram and/or SMTP and check with test.
-6. Enter a second NAS profile if you want to use NAS-to-NAS transfers or second destinations for backups.
+6. Enter a second NAS profile for NAS-to-NAS SMB copy.
 7. Save and then refresh the relevant tabs immediately afterwards.
 8. Open the Health tab and run “Refresh” completely.
 9. Check dashboard: load, volumes, docker, fan status.
@@ -2720,17 +2722,9 @@ Test:
 - User has necessary rights?
 - Host communication stable?
 
-### 69.3 Backup to second NAS missing
+### 69.3 Copy a backup to a second NAS
 
-Symptom:
-
-- No profile in selection.
-
-Test:
-
-- Settings saved for second NAS?
-- Fields complete?
-- Backup sources updated?
+Create the archive on the connected NAS or PC, then use NAS-to-NAS SMB copy. The Backup tab does not transfer archives to an SMB peer.
 
 ### 69.4 Telegram does not report
 

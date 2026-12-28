@@ -23,6 +23,7 @@ from ugreen_app.network_map_store import (
     find_cable,
     find_device,
     load_network_state,
+    network_fingerprint,
     remove_cable,
     remove_device,
     save_network,
@@ -216,11 +217,14 @@ class MixinNetworkMap:
         set_data_root(self._app_data_dir())
         self._nmap_unbind_root()
         try:
+            fingerprint = network_fingerprint()
             loaded, load_ok = load_network_state()
         except Exception:
             loaded, load_ok = empty_network(), False
+            fingerprint = None
         self._nmap_data = loaded
         self._nmap_load_ok = load_ok
+        self._nmap_fingerprint = fingerprint
         self._nmap_dirty = False
         self._nmap_photos: dict[str, ImageTk.PhotoImage] = {}
         self._nmap_cable_photos: dict[str, ImageTk.PhotoImage] = {}
@@ -377,11 +381,17 @@ class MixinNetworkMap:
             return
         load_ok = getattr(self, "_nmap_load_ok", True)
         dirty = getattr(self, "_nmap_dirty", False)
-        if not load_ok and not dirty:
+        if not dirty:
+            return
+        if not load_ok:
+            status = getattr(self, "_nmap_status", None)
+            if status is not None:
+                status.set(self.t("network_map.load_failed"))
             return
         try:
             set_data_root(self._app_data_dir())
-            save_network(data)
+            save_network(data, expected_fingerprint=self._nmap_fingerprint)
+            self._nmap_fingerprint = network_fingerprint()
             self._nmap_load_ok = True
             self._nmap_dirty = False
         except Exception:

@@ -206,6 +206,9 @@ PUBLIC_TEST_FILES = frozenset(
         "test_reproducible_release.py",
         "test_artifact_inventory.py",
         "test_network_map_store.py",
+        "test_public_review_regressions.py",
+        "test_bulk_download.py",
+        "test_secret_settings.py",
         "backup_fixtures.py",
         "posix_file_fixture.py",
     }

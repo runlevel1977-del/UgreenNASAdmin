@@ -325,10 +325,11 @@ class MixinScriptsDockerMonitor:
         allow_agent=False,
         compress=False,
     ):
+        _host, user, password, auth = self._ssh_conn_now()
         kwargs = {
-            "username": self.entry_user.get(),
-            "password": self._get_effective_ssh_password(),
-            "port": self._get_ssh_port(),
+            "username": user,
+            "password": password,
+            "port": auth["ssh_port"],
             "timeout": timeout,
             "look_for_keys": look_for_keys,
             "allow_agent": allow_agent,
@@ -338,7 +339,6 @@ class MixinScriptsDockerMonitor:
             kwargs["banner_timeout"] = banner_timeout
         if auth_timeout is not None:
             kwargs["auth_timeout"] = auth_timeout
-        auth = self._ssh_auth_payload()
         if auth["ssh_use_key"] and auth["ssh_key_path"]:
             kwargs["key_filename"] = auth["ssh_key_path"]
             if auth["ssh_key_passphrase"]:
@@ -359,8 +359,9 @@ class MixinScriptsDockerMonitor:
         """TOFU host-key policy for ad-hoc SSHClient instances."""
         import nas_ssh
 
-        h = (host if host is not None else self.entry_ip.get()).strip()
-        p = int(port if port is not None else self._get_ssh_port())
+        conn_host, _user, _password, auth = self._ssh_conn_now()
+        h = (host if host is not None else conn_host).strip()
+        p = int(port if port is not None else auth["ssh_port"])
         nas_ssh.prepare_ssh_client(ssh, h, p)
 
     def _ssh_connect_with_host_keys(self, ssh, host: str | None = None, **connect_kwargs):

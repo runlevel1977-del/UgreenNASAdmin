@@ -261,6 +261,7 @@ class MixinQnapSmb:
         ysb_ug.pack(side=tk.RIGHT, fill=tk.Y)
         self.tree_n2n_ugreen.configure(yscrollcommand=ysb_ug.set)
         self.tree_n2n_ugreen.bind("<<TreeviewOpen>>", lambda e: self._nas_explorer_on_expand_tree(self.tree_n2n_ugreen, self.lbl_n2n_ugreen_path, e))
+        self.tree_n2n_ugreen.bind("<Double-1>", lambda e: self._nas_tree_double_click(self.tree_n2n_ugreen, self.lbl_n2n_ugreen_path, e))
         self.tree_n2n_ugreen.bind("<<TreeviewSelect>>", lambda e: self._explorer_update_breadcrumb_for_tree(self.tree_n2n_ugreen, self.lbl_n2n_ugreen_path, e))
         self.tree_n2n_ugreen.bind("<Button-1>", lambda e: setattr(self, "_explorer_focus_tree", self.tree_n2n_ugreen))
         self.tree_n2n_ugreen.bind("<Control-a>", lambda e: self._tree_select_all(self.tree_n2n_ugreen))

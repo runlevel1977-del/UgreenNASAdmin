@@ -634,6 +634,7 @@ class MixinTabsSetup:
         ysb.pack(side=tk.RIGHT, fill=tk.Y)
         self.tree.configure(yscrollcommand=ysb.set)
         self.tree.bind("<<TreeviewOpen>>", self.on_tree_expand)
+        self.tree.bind("<Double-1>", lambda e: self._nas_tree_double_click(self.tree, self.lbl_explorer_path, e))
         self.tree.bind("<Button-3>", self.show_context_menu)
         self.tree.bind("<<TreeviewSelect>>", self.explorer_update_breadcrumb)
         self.tree.bind("<Button-1>", lambda e: setattr(self, "_explorer_focus_tree", self.tree))
@@ -1575,7 +1576,7 @@ class MixinTabsSetup:
 
         self.row_backup_dest_nas = tk.Frame(top, bg=self.color_surface)
         self.row_backup_dest_nas.pack(fill=tk.X, pady=(8, 0))
-        tk.Label(self.row_backup_dest_nas, text=self.t("settings.second_nas_profile"), bg=self.color_surface, fg=self.color_text_muted).pack(side=tk.LEFT, padx=(0, 8))
+        tk.Label(self.row_backup_dest_nas, text=("Aktuelles NAS" if getattr(self, "ui_lang", "de") == "de" else "Current NAS"), bg=self.color_surface, fg=self.color_text_muted).pack(side=tk.LEFT, padx=(0, 8))
         self.var_backup_dest_nas_profile = tk.StringVar(value="")
         self.combo_backup_dest_nas_profile = ttk.Combobox(
             self.row_backup_dest_nas,
@@ -1585,7 +1586,6 @@ class MixinTabsSetup:
             textvariable=self.var_backup_dest_nas_profile,
         )
         self.combo_backup_dest_nas_profile["values"] = ()
-        self.combo_backup_dest_nas_profile.pack(side=tk.LEFT, padx=(0, 8))
         self.combo_backup_dest_nas_profile.bind("<<ComboboxSelected>>", lambda _e: self.backup_refresh_sources())
         self.lbl_backup_dest_nas_hint = tk.Label(
             self.row_backup_dest_nas,
@@ -1618,6 +1618,14 @@ class MixinTabsSetup:
 
         self.row_backup_dest_pc_rm = tk.Frame(top, bg=self.color_surface)
         self.var_backup_rm_nas_after_pc = tk.BooleanVar(value=False)
+        self._backup_delete_requests: set[threading.Event] = set()
+
+        def revoke_deletions(*_args) -> None:
+            if not self.var_backup_rm_nas_after_pc.get():
+                for request in self._backup_delete_requests:
+                    request.set()
+
+        self.var_backup_rm_nas_after_pc.trace_add("write", revoke_deletions)
         self.chk_backup_rm_nas_after_pc = tk.Checkbutton(
             self.row_backup_dest_pc_rm,
             text=self.t("backup.rm_nas_after_pc"),
@@ -2357,12 +2365,7 @@ class MixinTabsSetup:
         if not local_dir:
             raise ValueError("local_dir missing")
         os.makedirs(local_dir, exist_ok=True)
-        host = self.entry_ip.get().strip() if hasattr(self, "entry_ip") else ""
-        user = self.entry_user.get().strip() if hasattr(self, "entry_user") else ""
-        pwd = self._get_effective_ssh_password() if hasattr(self, "_get_effective_ssh_password") else (
-            self.entry_pwd.get() if hasattr(self, "entry_pwd") else ""
-        )
-        auth = self._ssh_auth_payload() if hasattr(self, "_ssh_auth_payload") else {}
+        host, user, pwd, auth = self._ssh_conn_now()
         local_path = os.path.join(local_dir, os.path.basename(remote_file.rstrip("/")) or "backup.tar.gz")
         self._ssh_mgr.pull_remote_file_via_exec(
             host,
@@ -2376,6 +2379,21 @@ class MixinTabsSetup:
             ssh_key_passphrase=str(auth.get("ssh_key_passphrase") or ""),
         )
         return local_path
+
+    def _backup_verify_pc_copy(self, remote_file: str, local_file: str) -> None:
+        """Require matching SHA-256 before deleting the NAS archive."""
+        import hashlib
+
+        digest = hashlib.sha256()
+        with open(local_file, "rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        result = self.run_ssh_cmd_ex(
+            "sha256sum -- " + shlex.quote(remote_file), True, update_status=False, long_running=True
+        )
+        remote_hash = (result.output or "").strip().split()
+        if not result.ok or not remote_hash or remote_hash[0].lower() != digest.hexdigest():
+            raise OSError("Backup-Prüfsumme stimmt nicht überein; NAS-Kopie bleibt erhalten")
 
     def _backup_remove_remote_file_sudo(self, remote_file: str) -> None:
         """Archiv auf der NAS löschen (sudo), danach Existenz prüfen — wirft bei noch vorhandener Datei."""
@@ -2403,7 +2421,7 @@ class MixinTabsSetup:
             payload["nas_profile"] = ""
             payload["usb_mount"] = self._backup_selected_usb_mount()
         else:
-            payload["nas_profile"] = self.var_backup_dest_nas_profile.get().strip() if hasattr(self, "var_backup_dest_nas_profile") else ""
+            payload["nas_profile"] = self._ssh_conn_now()[0]
         return payload
 
     def _backup_collect_volumes(self) -> list[str]:
@@ -2632,7 +2650,10 @@ class MixinTabsSetup:
             self._backup_log(self.t("backup.no_source"), reset=True)
             return
         dest = self._backup_destination_payload()
+        remove_nas_copy = bool(getattr(self, "var_backup_rm_nas_after_pc", None) is not None
+                               and self.var_backup_rm_nas_after_pc.get())
         mode = str(dest.get("mode") or "nas")
+        connection = self._ssh_capture_conn()
         if mode == "pc":
             if not str(dest.get("pc_dir") or "").strip():
                 messagebox.showwarning(self.t("backup.title"), self.t("backup.pick_folder"))
@@ -2647,7 +2668,12 @@ class MixinTabsSetup:
         for p in src:
             self._backup_log(f"  - {p}")
 
+        delete_revoked = threading.Event()
+        if remove_nas_copy:
+            self._backup_delete_requests.add(delete_revoked)
+
         def worker():
+            self._ssh_bind_thread(connection)
             try:
                 volumes = self._backup_collect_volumes()
                 target_volume = self._backup_pick_target_volume(volumes)
@@ -2691,12 +2717,11 @@ class MixinTabsSetup:
                         local_path = self._backup_download_file_to_pc(file_path, str(dest.get("pc_dir") or ""))
                         extra_lines.append(self.t("backup.pc_saved", path=local_path))
                         try:
-                            if (
-                                getattr(self, "var_backup_rm_nas_after_pc", None) is not None
-                                and bool(self.var_backup_rm_nas_after_pc.get())
-                            ):
-                                self._backup_remove_remote_file_sudo(file_path)
-                                extra_lines.append(self.t("backup.nas_removed_after_pc", path=file_path))
+                            if remove_nas_copy and not delete_revoked.is_set():
+                                self._backup_verify_pc_copy(file_path, local_path)
+                                if not delete_revoked.is_set():
+                                    self._backup_remove_remote_file_sudo(file_path)
+                                    extra_lines.append(self.t("backup.nas_removed_after_pc", path=file_path))
                         except Exception as e_rm:
                             extra_lines.append(self.t("backup.nas_remove_failed", err=str(e_rm)))
                     except Exception as e_dl:
@@ -2717,6 +2742,9 @@ class MixinTabsSetup:
                 )
             except Exception as e:
                 self.root.after(0, lambda detail=str(e): self._backup_log(self.t("backup.failed", err=detail)))
+            finally:
+                if remove_nas_copy:
+                    self.root.after(0, lambda: self._backup_delete_requests.discard(delete_revoked))
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -2807,15 +2835,34 @@ class MixinTabsSetup:
         out: list[str] = []
         i = 0
         while i < len(lines):
-            if lines[i].startswith(MARKER):
+            line = lines[i]
+            if line.startswith(MARKER):
                 i += 1
                 continue
-            if lines[i].strip().startswith("# ScheduledBackup job:"):
-                i += 1
-                if i < len(lines):
-                    i += 1
-                continue
-            out.append(lines[i])
+            if line.strip().startswith("# ScheduledBackup job:") and i + 1 < len(lines):
+                import re
+                import shlex
+                match = re.search(r"\bid=([A-Za-z0-9_-]+)\b", line)
+                command = lines[i + 1]
+                fields = command.split(None, 6)
+                if len(fields) == 7 and fields[5] == "root":
+                    core = fields[6]
+                    prefix = "[ $(date +\\%d) -le 7 ] && "
+                    if core.startswith(prefix):
+                        core = core[len(prefix):]
+                    command = " ".join(fields[:6]) + " " + core
+                try:
+                    words = shlex.split(command)
+                except ValueError:
+                    words = []
+                if match and len(words) >= 9 and words[5:7] == ["root", "/usr/bin/python3"]:
+                    runner, job_id = words[7:9]
+                    known_runner = (runner.endswith("/ugreen_scheduled_backup_runner.py") or
+                                    bool(re.fullmatch(r".*/backup-[0-9a-f]{32}-runner\.py", runner)))
+                    if known_runner and job_id == match.group(1):
+                        i += 2
+                        continue
+            out.append(line)
             i += 1
         return out
 
@@ -3105,10 +3152,17 @@ class MixinTabsSetup:
         if getattr(self, 'scheduled_backup_jobs', []) and not messagebox.askyesno(
                 self.t('backup.title'), self.t('backup.consistency_schedule_confirm')):
             return
+        if getattr(self, "_scheduled_sync_running", False):
+            return
+        import copy
+        initial_jobs = copy.deepcopy(getattr(self, "scheduled_backup_jobs", []) or [])
+        connection = self._ssh_capture_conn()
+        self._scheduled_sync_running = True
         self._backup_log(self.t("backup.sched.sync_start"))
         self._backup_log(self.t("backup.retention_notice"))
 
         def worker():
+            self._ssh_bind_thread(connection)
             err_msg = ""
             jp_show = ""
             runner_show = ""
@@ -3121,7 +3175,7 @@ class MixinTabsSetup:
                 runner_remote, jp = generation_paths(generation)
                 jp_show = posixpath.normpath(jp)
                 runner_show = posixpath.normpath(runner_remote)
-                jobs = getattr(self, "scheduled_backup_jobs", []) or []
+                jobs = copy.deepcopy(initial_jobs)
                 # Imported JSON is data, not trusted root-crontab syntax. Validate
                 # the whole batch before creating directories or writing files.
                 cron_lines_new = build_backup_cron_lines(jobs, runner_remote, jp)
@@ -3156,12 +3210,12 @@ class MixinTabsSetup:
                 payload = json.dumps({"version": 2, "jobs": jobs}, indent=2, ensure_ascii=False)
                 code = transaction_code(cron_path, expected, cron_out, body, payload, generation)
                 ok, detail = self._ssh_mgr.run_root_transaction(
-                    self.entry_ip.get(), self.entry_user.get(), self._get_effective_ssh_password(), code,
-                    **self._ssh_auth_payload(),
+                    connection[0], connection[1], connection[2], code,
+                    **connection[3],
                 )
                 if not ok:
                     raise RuntimeError(detail or "Backup generation was not activated")
-                self._scheduled_backup_loaded_cron = cron_out
+                published_cron = cron_out
             except Exception as e:
                 err_msg = str(e)
 
@@ -3171,10 +3225,18 @@ class MixinTabsSetup:
             jobs_final = jobs
 
             def apply():
+                self._scheduled_sync_running = False
                 if err_final:
                     self._backup_log(self.t("backup.sched.sync_fail", err=err_final))
                 else:
-                    self.scheduled_backup_jobs = jobs_final
+                    self._scheduled_backup_loaded_cron = published_cron
+                    if getattr(self, "scheduled_backup_jobs", []) == initial_jobs:
+                        self.scheduled_backup_jobs = jobs_final
+                        self._scheduled_backup_jobs_render_listbox()
+                    else:
+                        self._backup_log("Lokale Änderungen bleiben erhalten. Bitte erneut synchronisieren."
+                                         if getattr(self, "ui_lang", "de") == "de" else
+                                         "Local changes were retained. Please synchronize again.")
                     self._backup_log(self.t("backup.sched.sync_done"))
                     self._backup_log(self.t("backup.sched.sync_hint", jp=jp_final or "—", runner=rn_final or "—"))
 

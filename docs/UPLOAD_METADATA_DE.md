@@ -1,7 +1,7 @@
 # Datei-Upload ohne stillen Verlust von Zusatzrechten
 
 Die Entscheidung in 23.8.69, gewöhnliche UGOS-ACLs nicht generell zu sperren,
-bleibt erhalten: `user.*`, `system.posix_acl_access` und `security.selinux` werden
+bleibt erhalten: `user.*`, `system.posix_acl_access`, `security.selinux` und `ug.archive_bit` werden
 beim Ersetzen kopiert. Das gilt jetzt auch für den ZIP-Sammelweg ab acht Dateien,
 der bisher nur Besitzer und normale Modusbits übernommen hat.
 
@@ -14,7 +14,7 @@ erhalten. Der Fehler nennt den Attributnamen, niemals dessen Wert, und empfiehlt
 einen neuen Dateinamen mit anschließender bewusster Rechteprüfung.
 
 Bei ZIP werden bereits vorhandene Ziele vor dem ersten Schreiben auf unbekannte
-Attribute geprüft. Unterstützte Attribute werden pro Datei kopiert; Fehler beim
+Attribute geprüft. Unterstützte Attribute werden pro Datei kopiert. Ein schreibgeschütztes `ug.archive_bit` wird nur akzeptiert, wenn die neue Datei bereits denselben Wert hat. Fehler beim
 Setzen oder eine beobachtete Änderung der Originaldatei/Metadaten verhindern
 deren Austausch. ZIP bleibt eine Folge einzelner atomarer Dateiwechsel; ein
 späterer Fehler rollt zuvor erfolgreich übertragene Dateien nicht zurück.

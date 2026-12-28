@@ -5,6 +5,11 @@ import unittest
 from unittest.mock import Mock, patch
 
 from ugreen_app.mixin_tabs_setup import MixinTabsSetup
+from ugreen_app.mixin_scripts_docker_monitor import MixinScriptsDockerMonitor
+
+
+class BackupTestUi(MixinTabsSetup, MixinScriptsDockerMonitor):
+    pass
 from tests.test_backup_generation import payload_from_code
 from ugreen_app.root_runtime import BACKUP_STATE, ROOT_RUNTIME_DIR
 from ugreen_app.scheduled_backup_cron import build_backup_cron_lines
@@ -56,7 +61,7 @@ class ScheduledBackupCronTests(unittest.TestCase):
                 build_backup_cron_lines([job()], path, STATE)
 
     def ui(self, jobs):
-        ui = MixinTabsSetup()
+        ui = BackupTestUi()
         ui._danger_gate = lambda: True
         ui.t = lambda key, **kw: key + (": " + str(kw) if kw else "")
         ui._backup_log = Mock()

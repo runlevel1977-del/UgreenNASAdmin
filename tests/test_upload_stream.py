@@ -61,13 +61,16 @@ class UploadStreamTests(unittest.TestCase):
             yield fake
         self.assertEqual(directories, {}, 'Directory handles must be closed')
 
-    def run_receiver(self, root, payload, size, password=True, attributes=None, metadata_failure=False, metadata_change=False):
+    def run_receiver(self, root, payload, size, password=True, attributes=None, metadata_failure=False, metadata_change=False, archive_bit_after_failure=None):
         stream = (b'synthetic-password\n' if password else b'') + b'FRAME\n' + payload
         with self.filesystem(root) as filesystem, patch.object(sys, 'argv', ['receiver','/target/file','synthetic-user','FRAME',str(size)]), \
              patch.object(sys, 'stdin', SimpleNamespace(buffer=io.BytesIO(stream))):
             attributes = attributes or {}
             filesystem.listxattr.return_value = list(attributes)
-            filesystem.getxattr.side_effect = lambda fd, key: attributes[key]
+            filesystem.getxattr.side_effect = lambda fd, key: (
+                archive_bit_after_failure if key == 'ug.archive_bit' and filesystem.setxattr.called
+                and archive_bit_after_failure is not None else attributes[key]
+            )
             if metadata_failure:
                 filesystem.setxattr.side_effect = OSError('metadata write failed')
             if metadata_change:
@@ -122,11 +125,26 @@ class UploadStreamTests(unittest.TestCase):
         self.assertNotIn('synthetic-password',command)
 
     def test_acl_user_attributes_and_security_label_are_copied(self):
-        attributes = {'system.posix_acl_access': b'synthetic-acl', 'user.note': b'note', 'security.selinux': b'synthetic-label'}
+        attributes = {'system.posix_acl_access': b'synthetic-acl', 'user.note': b'note', 'security.selinux': b'synthetic-label', 'ug.archive_bit': b'1'}
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder); (root/'target').mkdir(); (root/'target/file').write_bytes(b'old')
             calls=self.run_receiver(root,self.frame(b'new'),3,attributes=attributes)
             self.assertEqual({call.args[1]:call.args[2] for call in calls.setxattr.call_args_list}, attributes)
+
+    def test_readonly_archive_bit_requires_matching_staged_value(self):
+        for staged_value, succeeds in ((b'1', True), (b'0', False)):
+            with self.subTest(staged_value=staged_value), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                (root / 'target').mkdir()
+                (root / 'target/file').write_bytes(b'old')
+                options = dict(attributes={'ug.archive_bit': b'1'}, metadata_failure=True,
+                               archive_bit_after_failure=staged_value)
+                if succeeds:
+                    self.run_receiver(root, self.frame(b'new'), 3, **options)
+                else:
+                    with self.assertRaisesRegex(OSError, 'metadata write failed'):
+                        self.run_receiver(root, self.frame(b'new'), 3, **options)
+                self.assertEqual((root / 'target/file').read_bytes(), b'new' if succeeds else b'old')
 
     def test_metadata_failure_or_change_keeps_original_file(self):
         for options in ({'attributes': {'user.note':b'note'}, 'metadata_failure':True},
@@ -143,6 +161,7 @@ class UploadStreamTests(unittest.TestCase):
             'security.capability': b'capability',
             'user.note': b'keep-me',
             'trusted.ugos': b'ugos-extra',
+            'ug.unknown': b'unknown',
         }
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

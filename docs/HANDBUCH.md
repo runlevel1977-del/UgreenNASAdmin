@@ -177,7 +177,7 @@ Links befindet sich die feste Navigation mit allen Haupttabs.
 ### 4.2 Tool-Buttons unten in der Sidebar
 
 - **`Get Pro`**  
-  Öffnet die **Pro-Anleitung im Hauptbereich** für **Ugreen NAS Admin Pro** (separate App). **Nur Supporter** (nach Spende über **PayPal** oder **GitHub Sponsors**) oder **ausgewählte Tester**. **Ablauf (5 Schritte):** (1) **Spende** über PayPal oder GitHub Sponsors, (2) **Pro per E-Mail** an die angegebene Adresse, (3) **Pro installieren** und Felder im Tab Freischaltung ausfüllen, (4) **Freischaltungsanfrage** mit Text aus der Pro-App an **`ugna@posteo.de`**, (5) **`pro_entitlement.json`** erhalten und **Lizenz importieren**. Ab Pro 0.8.28 erklärt das Handbuch jeden Knopf: was er macht, was du vorher einträgst, was du drückst und was danach im Fenster steht. Ab Pro 0.8.27 liegt die Bedienanleitung fest in der Pro-App: oben rechts **Handbuch**, passend zur gerade offenen Seite, auf Deutsch und Englisch. Das ist nicht dieses Handbuch der kostenlosen App. Das Fenster ohne gültige Lizenz (Hinweis, Fingerprint-Text und die Buttons E-Mail/Telegram) ist immer Englisch, unabhängig von der Installer-Sprache. In Pro zeigt **Probleme & Fehler** nur echte Auffälligkeiten (kein UGOS-/Docker-Rauschen, SMART nur bei FAIL/kritischen Zählern, Skript-Logs nur aktuell). Im Tab **Speicher**: **„Backup jetzt“** / **„Wiederherstellen“** sichern und spielen **Nutzerdaten** (ohne `@…`-Systemordner) vor/nach Plattentausch zurück; Apps in UGOS ggf. neu installieren. Der Button **Was Pro kann** öffnet im Browser eine englische Seite mit dem kompletten Funktionsumfang (Probleme, Logs, Live-Tail, Konsole, Dumps, Speicher, Übersicht, Wächter, Techniker, Schutz, Einstellungen; Labor und App-Entwicklung nur für Tester). Ab Pro **0.8.25** liegt links der Tab **Schutz**: restic-Sicherung mit Prüfsumme und Wiederherstellen nur in einen neuen Ordner, USV-Anzeige (Port 3493, keine Änderung der USV-Einstellungen), Zustand vor einem UGOS-Update und Vergleich danach, SMART-Verlauf mit Aufwach-Zähler, VM-Liste mit Start, Herunterfahren und Snapshot (ohne Löschen und ohne erzwungenes Ausschalten), Messung des Snapshot-Speichers mit Hinweis bei starkem Zuwachs. Pro löscht dabei keine UGOS-Snapshots.
+  Öffnet die **Pro-Anleitung im Hauptbereich** für **Ugreen NAS Admin Pro** (separate App). **Nur Supporter** (nach Spende über **PayPal** oder **GitHub Sponsors**) oder **ausgewählte Tester**. **Ablauf (5 Schritte):** (1) **Spende** über PayPal oder GitHub Sponsors, (2) **Pro per E-Mail** an die angegebene Adresse, (3) **Pro installieren** und Felder im Tab Freischaltung ausfüllen, (4) **Freischaltungsanfrage** mit Text aus der Pro-App an **`ugna@posteo.de`**, (5) **`pro_entitlement.json`** erhalten und **Lizenz importieren**. Ab Pro 0.8.28 erklärt das Handbuch jeden Knopf: was er macht, was du vorher einträgst, was du drückst und was danach im Fenster steht. Ab Pro 0.8.27 liegt die Bedienanleitung fest in der Pro-App: oben rechts **Handbuch**, passend zur gerade offenen Seite, auf Deutsch und Englisch. Das ist nicht dieses Handbuch der kostenlosen App. Das Fenster ohne gültige Lizenz (Hinweis, Fingerprint-Text und die Buttons E-Mail/Telegram) ist immer Englisch, unabhängig von der Installer-Sprache. In Pro zeigt **Probleme & Fehler** nur echte Auffälligkeiten (kein UGOS-/Docker-Rauschen, SMART nur bei FAIL/kritischen Zählern, Skript-Logs nur aktuell). Im Tab **Speicher**: **„Backup jetzt“** / **„Wiederherstellen“** sichern und spielen **Nutzerdaten** (ohne `@…`-Systemordner) vor/nach Plattentausch zurück; Apps in UGOS ggf. neu installieren. Der Button **Was Pro kann** öffnet im Browser eine englische Seite mit dem kompletten Funktionsumfang (Probleme, Sicherheitscheck, Logs, Live-Tail, Konsole, Dumps, Speicher, Übersicht, Wächter, Techniker, Schutz, Einstellungen; Labor und App-Entwicklung nur für Tester). Der Tab **Sicherheitscheck** liest Router und NAS nur, zeigt neben den Router-Zugangsdaten eine echte Ampel mit Prozentzahl und ändert nichts. NAS-Updates nennen die installierte Version. Danach verbindet sich der Check vom PC mit den NAS-Ports und prüft HTTPS, SSH, SMB, Gastzugang und UPnP. Der Handy-Kasten nennt die Adressen für den Test über Mobilfunk. Speedport Smart 4 und FRITZ!Box sind vorgesehen. Ab Pro **0.8.25** liegt links der Tab **Schutz**: restic-Sicherung mit Prüfsumme und Wiederherstellen nur in einen neuen Ordner, USV-Anzeige (Port 3493, keine Änderung der USV-Einstellungen), Zustand vor einem UGOS-Update und Vergleich danach, SMART-Verlauf mit Aufwach-Zähler, VM-Liste mit Start, Herunterfahren und Snapshot (ohne Löschen und ohne erzwungenes Ausschalten), Messung des Snapshot-Speichers mit Hinweis bei starkem Zuwachs. Pro löscht dabei keine UGOS-Snapshots.
 
 - `Alles aktualisieren`  
   Startet einen **Gesamt-Refresh** mehrerer Bereiche (Skriptliste, NAS-Scan, Docker-Liste, Health-Übersicht, Speicher-Tab usw.) über **SSH**. Technisch läuft das seit Version **23.8.1** in der Regel als **ein gebündelter sudo-Befehl** mit festen Markern in der Antwort (weniger Roundtrips, schneller als viele Einzelaufrufe). Schlägt das Bundling fehl, nutzt die App automatisch die **frühere Folge einzelner Befehle** (Fallback). Im selben Zyklus werden u. a. **`/etc/os-release`** (für die **UGOS/OS-Zeile** im Header) und die Liste der auf dem NAS aktiven **`*_serv.service`-Units** (für die **Service-Combobox** im Tab **NAS-Verwaltung**) eingelesen.
@@ -1223,6 +1223,8 @@ Löscht ausgewählte lokale Dateien.
 Transfer zwischen rechter und linker Seite.
 
 Vor Transfer immer beide Pfade visuell prüfen.
+
+Bei mehreren NAS-Dateien bündelt die App die Übertragung in bis zu drei SSH-Datenströmen. Die Dateigrößen stehen im Archiv und benötigen keine eigene SSH-Abfrage. Die App prüft die empfangene Größe beim Lesen und speichert nach erfolgreichem Archivabschluss. Verkürzte Übertragungen werden erneut versucht. Bereits früher gespeicherte Dateien werden dabei nicht repariert. Bei ausgewählten Ordnern zeigt die App während der Suche nach Dateien eine abbrechbare Vorbereitung an.
 
 **Nur bestimmte Dateitypen:** Sobald ein Ordner dabei ist, fragt die App nach Endungen. `fits, fit` überträgt nur diese Dateien, auch als `FITS` oder `FIT`. Leer lassen und **OK** nimmt alle Dateien. **Abbrechen** stoppt den Vorgang. Es zählt die Endung hinter dem letzten Punkt, also `bild.fits` und nicht `bild.fits.jpg`. Danach steht in der Rückfrage, wie viele Dateien passen und wie viele ausgelassen werden. Ausgelassene Dateien bleiben liegen und werden am Ziel nicht gelöscht. Einzeln markierte Dateien gehen trotzdem mit. Dasselbe Feld gilt für **Upload Ordner**, **PC → NAS**, **NAS → PC** und für Ordner im Tab **NAS↔NAS**.
 
@@ -2671,7 +2673,7 @@ Diese Anleitung fuehrt dich vom ersten Start bis zur stabilen Grundkonfiguration
 3. SSH-Verbindung testen, damit klar ist, dass die Basis steht.
 4. Screenshot-Verzeichnis setzen, damit du bei Bedarf sofort Dokumentation erzeugen kannst.
 5. Telegram und/oder SMTP eintragen und mit Test pruefen.
-6. Zweites NAS-Profil eintragen, falls du NAS-zu-NAS-Transfers oder Zweitziele fuer Backups nutzen willst.
+6. Zweites NAS-Profil für die NAS-zu-NAS-SMB-Kopie eintragen.
 7. Speichern und direkt danach die relevanten Tabs aktualisieren.
 8. Health-Tab oeffnen und einmal vollstaendig `Refresh` laufen lassen.
 9. Dashboard pruefen: Last, Volumes, Docker, Fanstatus.
@@ -2720,17 +2722,9 @@ Pruefung:
 - User hat noetige Rechte?
 - Hostkommunikation stabil?
 
-### 69.3 Backup auf zweites NAS fehlt
+### 69.3 Backup auf ein zweites NAS kopieren
 
-Symptom:
-
-- Kein Profil in Auswahl.
-
-Pruefung:
-
-- Settings fuer zweites NAS gespeichert?
-- Felder vollstaendig?
-- Backup-Quellen aktualisiert?
+Das Archiv auf dem verbundenen NAS oder PC erstellen und anschließend über NAS-zu-NAS-SMB kopieren. Der Backup-Tab überträgt keine Archive an ein SMB-Peer.
 
 ### 69.4 Telegram meldet nicht
 

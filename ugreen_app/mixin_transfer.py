@@ -15,6 +15,10 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, scrolledtext, simpledialog, ttk
 import base64
 import threading
+import queue
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from collections.abc import Callable
+from typing import Any
 import time
 import unicodedata
 import zipfile
@@ -33,6 +37,7 @@ from ugreen_app._paramiko import _paramiko
 from ugreen_app.transfer_log import append_transfer_log
 from ugreen_app.archive_commands import safe_extract_command
 from ugreen_app.upload_stream import upload_command
+from ugreen_app.bulk_download import IncompleteDownloadError, build_download_batches, download_tar_batch
 
 class MixinTransfer:
     def _fmt_bytes(self, n):
@@ -322,7 +327,7 @@ class MixinTransfer:
 
     def _ssh_sudo_bash(self, ssh, inner_bash_script):
         """sudo bash -c '...' mit Passwort auf stdin (kein Passwort in der Shell-Zeile)."""
-        pw = self._get_effective_ssh_password()
+        pw = self._ssh_conn_now()[2]
         if pw is None:
             pw = ""
         cmd = "sudo -S bash -c " + shlex.quote(inner_bash_script)
@@ -369,7 +374,7 @@ class MixinTransfer:
 
     def _ssh_sudo_mkdir_chown(self, ssh, remote_path):
         """Neue Upload-Ordner anlegen; bestehende Eigentümer nicht ändern."""
-        self._ssh_sudo_bash(ssh, self._upload_directory_prepare_script(remote_path, self.entry_user.get()))
+        self._ssh_sudo_bash(ssh, self._upload_directory_prepare_script(remote_path, self._ssh_conn_now()[1]))
 
     def _ssh_sudo_exec_standalone(self, inner_bash_script):
         """Eigene SSH-Verbindung — nie dieselbe Session wie SFTP (sonst oft „Socket is closed“)."""
@@ -378,7 +383,7 @@ class MixinTransfer:
         self._prepare_ssh_client(ssh)
         try:
             ssh.connect(
-                self.entry_ip.get(),
+                self._ssh_conn_now()[0],
                 **self._ssh_connect_kwargs(timeout=25, banner_timeout=40, auth_timeout=40),
             )
             self._ssh_transport_keepalive(ssh)
@@ -390,7 +395,7 @@ class MixinTransfer:
                 pass
 
     def _ssh_sudo_mkdir_chown_standalone(self, remote_path):
-        self._ssh_sudo_exec_standalone(self._upload_directory_prepare_script(remote_path, self.entry_user.get()))
+        self._ssh_sudo_exec_standalone(self._upload_directory_prepare_script(remote_path, self._ssh_conn_now()[1]))
 
     def _ssh_unzip_bundle_on_nas(self, remote_zip, dest_dir):
         """One validated extraction; never retry over an already changed tree."""
@@ -402,33 +407,34 @@ class MixinTransfer:
         if not rp.startswith("/") or rp == "/":
             raise ValueError(f"Ungültiger Remote-Pfad: {remote_file_path!r}")
 
-    def _upload_local_file_via_ssh_cat(self, local_path, remote_path, callback=None):
+    def _upload_local_file_via_ssh_cat(self, local_path, remote_path, callback=None, ssh=None, cancel_event=None):
         """Stream into private staging, verify size/hash, then atomically publish."""
         rp = posixpath.normpath((remote_path or "").strip())
         if not rp.startswith("/") or rp == "/":
             raise ValueError(f"Ungültiger Remote-Pfad: {remote_path!r}")
-        pk = _paramiko()
-        ssh = pk.SSHClient()
-        self._prepare_ssh_client(ssh)
-        ssh.connect(
-            self.entry_ip.get(),
-            **self._ssh_connect_kwargs(
-                timeout=30,
-                banner_timeout=60,
-                auth_timeout=60,
-                look_for_keys=False,
-                allow_agent=False,
-                compress=False,
-            ),
-        )
-        self._ssh_transport_keepalive(ssh)
+        channel = None
+        own_client = ssh is None
+        if own_client:
+            pk = _paramiko()
+            ssh = pk.SSHClient()
+            self._prepare_ssh_client(ssh)
+            try:
+                ssh.connect(self._ssh_conn_now()[0], **self._ssh_connect_kwargs(
+                    timeout=30, banner_timeout=60, auth_timeout=60,
+                    look_for_keys=False, allow_agent=False, compress=False,
+                ))
+            except (OSError, RuntimeError):
+                ssh.close()
+                raise
+            self._ssh_transport_keepalive(ssh)
         try:
             fs = self._local_file_size_for_upload(local_path)
             marker = "UGREEN_UPLOAD_" + uuid.uuid4().hex
-            cmd = upload_command(rp, self.entry_user.get(), marker, fs)
+            cmd = upload_command(rp, self._ssh_conn_now()[1], marker, fs)
             stdin, stdout, stderr = ssh.exec_command(cmd)
-            stdin.channel.settimeout(None)
-            stdin.write((self._get_effective_ssh_password() or "") + "\n" + marker + "\n")
+            channel = stdin.channel
+            channel.settimeout(1.0)
+            stdin.write((self._ssh_conn_now()[2] or "") + "\n" + marker + "\n")
             stdin.flush()
             digest = hashlib.sha256()
             read_chunk = 256 * 1024
@@ -443,8 +449,19 @@ class MixinTransfer:
                     if not chunk:
                         break
                     offset = 0
+                    last_progress = time.monotonic()
                     while offset < len(chunk):
-                        n = stdin.channel.send(chunk[offset:])
+                        if cancel_event is not None and cancel_event.is_set():
+                            stdin.channel.close()
+                            raise RuntimeError("Upload abgebrochen")
+                        try:
+                            n = stdin.channel.send(chunk[offset:])
+                        except socket.timeout:
+                            if time.monotonic() - last_progress > 120:
+                                stdin.channel.close()
+                                raise TimeoutError("SSH-Upload ohne Fortschritt") from None
+                            continue
+                        last_progress = time.monotonic()
                         if n <= 0:
                             raise ConnectionError("SSH upload channel closed")
                         offset += n
@@ -471,17 +488,38 @@ class MixinTransfer:
             stdin.write(digest.hexdigest() + "\n")
             stdin.flush()
             stdin.channel.shutdown_write()
-            err_b = stderr.read()
-            out_b = stdout.read()
-            ex = stdout.channel.recv_exit_status()
+            err_b = bytearray()
+            out_b = bytearray()
+            last_progress = time.monotonic()
+            while True:
+                if cancel_event is not None and cancel_event.is_set():
+                    raise RuntimeError("Upload abgebrochen")
+                active = False
+                if channel.recv_ready():
+                    data = channel.recv(65536)
+                    out_b.extend(data[:max(0, 1200 - len(out_b))])
+                    active = bool(data)
+                if channel.recv_stderr_ready():
+                    data = channel.recv_stderr(65536)
+                    err_b.extend(data[:max(0, 1200 - len(err_b))])
+                    active = active or bool(data)
+                if channel.exit_status_ready() and not channel.recv_ready() and not channel.recv_stderr_ready():
+                    break
+                if active:
+                    last_progress = time.monotonic()
+                elif time.monotonic() - last_progress > 120:
+                    raise TimeoutError("SSH-Upload ohne Rückmeldung")
+                else:
+                    time.sleep(0.05)
+            ex = channel.recv_exit_status()
             if ex != 0:
                 hint = (err_b or out_b or b"").decode(errors="replace").strip()[:1200]
                 raise OSError(f"SSH cat-Upload exit {ex}: {hint}")
         finally:
-            try:
+            if channel is not None:
+                channel.close()
+            if own_client:
                 ssh.close()
-            except Exception:
-                pass
         return rp
 
     def _ensure_remote_dir_for_upload(self, ssh, sftp, path, created_set):
@@ -541,9 +579,11 @@ class MixinTransfer:
     def _sftp_put_via_tmp_sudo_mv(self, ssh, sftp, local_path, remote_path, callback=None):
         return self._upload_local_file_via_ssh_cat(local_path, remote_path, callback=callback)
 
-    def _sftp_put_try_sudo_fallback(self, ssh, sftp, local_path, remote_path, callback=None):
+    def _sftp_put_try_sudo_fallback(self, ssh, sftp, local_path, remote_path, callback=None, cancel_event=None):
         # Direct SFTP wb and rm/touch destroy the old file on cancellation.
-        return self._upload_local_file_via_ssh_cat(local_path, remote_path, callback=callback)
+        return self._upload_local_file_via_ssh_cat(
+            local_path, remote_path, callback=callback, ssh=ssh, cancel_event=cancel_event
+        )
 
     def _sftp_ensure_dir(self, sftp, remote_dir_path):
         """Remote-Ordner rekursiv per SFTP anlegen — gleicher User wie put(), kein sudo (vermeidet Passwort/Sonderzeichen-Probleme)."""
@@ -648,66 +688,24 @@ class MixinTransfer:
     def _remote_file_size_via_ssh(self, ssh, remote_path):
         rp = posixpath.normpath((remote_path or "").strip())
         if not rp.startswith("/") or rp == "/":
-            return 0
-        inner = f"stat -c %s {shlex.quote(rp)} 2>/dev/null || wc -c < {shlex.quote(rp)} 2>/dev/null || echo 0"
-        cmd = "/bin/sh -c " + shlex.quote(inner)
-        _stdin, stdout, _stderr = ssh.exec_command(cmd)
-        out = (stdout.read() or b"").decode(errors="replace").strip().splitlines()
-        if not out:
-            return 0
-        try:
-            return max(int(out[-1].strip()), 0)
-        except Exception:
-            return 0
-
-    def _download_remote_file_via_ssh_cat(self, ssh, remote_path, local_path, callback=None, expected_size=0):
-        rp = posixpath.normpath((remote_path or "").strip())
-        if not rp.startswith("/") or rp == "/":
             raise ValueError(f"Ungültiger Remote-Pfad: {remote_path!r}")
-        cmd = "/bin/sh -c " + shlex.quote(f"cat {shlex.quote(rp)}")
-        _stdin, stdout, stderr = ssh.exec_command(cmd)
-        ch = stdout.channel
-        ch.settimeout(None)
-        done = 0
-        read_chunk = 256 * 1024
-        cb_min_interval = 0.12
-        cb_min_step = 2 * 1024 * 1024
-        last_cb_t = 0.0
-        last_cb_done = 0
-        local_write_path = self._win_long_path_local(local_path)
-        partial_path = local_write_path + ".ugreen-partial"
-        with open(partial_path, "wb") as lf:
-            while True:
-                chunk = stdout.read(read_chunk)
-                if not chunk:
-                    break
-                lf.write(chunk)
-                done += len(chunk)
-                if callback:
-                    now = time.monotonic()
-                    ttot = expected_size if expected_size and expected_size > 0 else max(done, 1)
-                    if (
-                        (now - last_cb_t) >= cb_min_interval
-                        or (done - last_cb_done) >= cb_min_step
-                    ):
-                        callback(done, ttot)
-                        last_cb_t = now
-                        last_cb_done = done
-        err_b = stderr.read()
-        ex = ch.recv_exit_status()
-        if ex != 0:
-            hint = (err_b or b"").decode(errors="replace").strip()[:1200]
+        inner = f"stat -c %s {shlex.quote(rp)} 2>/dev/null || wc -c < {shlex.quote(rp)} 2>/dev/null"
+        cmd = "/bin/sh -c " + shlex.quote(inner)
+        _stdin, stdout, _stderr = ssh.exec_command(cmd, timeout=20)
+        channel = stdout.channel
+        try:
+            out = (stdout.read() or b"").decode(errors="replace").strip().splitlines()
+            if channel.recv_exit_status() != 0 or not out:
+                raise OSError(f"Dateigröße konnte nicht gelesen werden: {rp}")
             try:
-                os.remove(partial_path)
-            except OSError:
-                pass
-            raise OSError(f"SSH cat-Download exit {ex}: {hint}")
-        os.replace(partial_path, local_write_path)
-        # Kein harter Abgleich mit vorherigem stat: NAS kann 0/1 byte falsch melden; cat+exit 0 ist maßgeblich.
-        if callback:
-            ttot = expected_size if expected_size and expected_size > 0 else max(done, 1)
-            callback(done, ttot)
-        return done
+                size = int(out[-1].strip())
+            except ValueError as exc:
+                raise OSError(f"Ungültige Dateigröße für {rp}") from exc
+            if size < 0:
+                raise OSError(f"Ungültige Dateigröße für {rp}")
+            return size
+        finally:
+            channel.close()
 
     def _explorer_remote_target_dir(self):
         sel = self.tree.selection()
@@ -897,7 +895,10 @@ class MixinTransfer:
                 eta = self._fmt_eta((overall_total - overall_done) / state["speed"])
             lbl_right.config(text=f"{self._fmt_bytes(state['speed'])}/s • ETA {eta}")
 
+        connection = self._ssh_capture_conn()
+
         def worker():
+            self._ssh_bind_thread(connection)
             ssh = None
             sftp = None
             err = None
@@ -929,7 +930,7 @@ class MixinTransfer:
                 ssh = pk.SSHClient()
                 self._prepare_ssh_client(ssh)
                 ssh.connect(
-                    self.entry_ip.get(),
+                    self._ssh_conn_now()[0],
                     **self._ssh_connect_kwargs(
                         timeout=30,
                         banner_timeout=60,
@@ -1042,7 +1043,7 @@ class MixinTransfer:
                                 continue
                             try:
                                 self._upload_local_file_via_ssh_cat(
-                                    zpath, cand, callback=cb_zip
+                                    zpath, cand, callback=cb_zip, cancel_event=cancel_evt
                                 )
                                 remote_zip = cand
                                 put_last_exc = None
@@ -1193,7 +1194,7 @@ class MixinTransfer:
                         while True:
                             try:
                                 used = self._sftp_put_try_sudo_fallback(
-                                    ssh, sftp, local_resolved, remote_path, callback=cb
+                                    ssh, sftp, local_resolved, remote_path, callback=cb, cancel_event=cancel_evt
                                 )
                                 _after_upload_success(used)
                                 break
@@ -1209,7 +1210,7 @@ class MixinTransfer:
                                     cat_tried = True
                                     try:
                                         used = self._upload_local_file_via_ssh_cat(
-                                            local_resolved, remote_path, callback=cb
+                                            local_resolved, remote_path, callback=cb, cancel_event=cancel_evt
                                         )
                                         _after_upload_success(used)
                                         break
@@ -1244,7 +1245,7 @@ class MixinTransfer:
                             sshv = pkv.SSHClient()
                             self._prepare_ssh_client(sshv)
                             sshv.connect(
-                                self.entry_ip.get(),
+                                self._ssh_conn_now()[0],
                                 **self._ssh_connect_kwargs(
                                     timeout=20,
                                     banner_timeout=40,
@@ -1369,6 +1370,106 @@ class MixinTransfer:
         pw.protocol("WM_DELETE_WINDOW", on_cancel)
         threading.Thread(target=worker, daemon=True).start()
 
+    def _open_download_ssh(self) -> Any:
+        """Open an independent SSH connection for one download worker."""
+        pk = _paramiko()
+        ssh = pk.SSHClient()
+        self._prepare_ssh_client(ssh)
+        try:
+            ssh.connect(
+                self._ssh_conn_now()[0],
+                **self._ssh_connect_kwargs(
+                    timeout=30, banner_timeout=60, auth_timeout=60,
+                    look_for_keys=False, allow_agent=False, compress=False,
+                ),
+            )
+            self._paramiko_tune_fast_transfer(ssh, for_upload=False)
+            return ssh
+        except Exception:
+            ssh.close()
+            raise
+
+    def _run_parallel_downloads(
+        self, pairs: list[tuple[str, str]], connection: tuple,
+        stop_event: threading.Event,
+        on_progress: Callable[[int, str, int, int | None, bool], None],
+        workers: int = 3,
+    ) -> tuple[int, list[tuple[str, str, int, int]]]:
+        """Run bounded bulk SSH streams without per-file remote commands."""
+        if stop_event.is_set():
+            raise RuntimeError("Download abgebrochen")
+        destinations = [(remote, self._win_long_path_local(dest)) for remote, dest in pairs]
+        batches = build_download_batches(destinations, workers)
+        if not batches:
+            return 0, []
+        local = threading.local()
+        clients = []
+        clients_lock = threading.Lock()
+        verified = 0
+
+        def disconnect() -> None:
+            old = getattr(local, "ssh", None)
+            if old is not None:
+                old.close()
+                with clients_lock:
+                    clients.remove(old)
+                local.ssh = None
+
+        def download(batch: list[tuple[int, str, str]]) -> int:
+            self._ssh_bind_thread(connection)
+            for attempt in range(1, 5):
+                if stop_event.is_set():
+                    raise RuntimeError("Download abgebrochen")
+                try:
+                    ssh = getattr(local, "ssh", None)
+                    if ssh is None:
+                        ssh = self._open_download_ssh()
+                        local.ssh = ssh
+                        with clients_lock:
+                            clients.append(ssh)
+                    download_tar_batch(ssh, batch, stop_event, on_progress)
+                    return len(batch)
+                except (OSError, EOFError) as exc:
+                    retryable = isinstance(exc, IncompleteDownloadError) or self._is_transfer_connection_lost(exc)
+                    if stop_event.is_set() or attempt == 4 or not retryable:
+                        raise RuntimeError(f"NAS-Archivtransfer: {exc}") from exc
+                    disconnect()
+                    for index, remote, _ in batch:
+                        on_progress(index, remote, 0, None, False)
+                    if stop_event.wait(0.35 + 0.15 * attempt):
+                        raise RuntimeError("Download abgebrochen") from exc
+            raise RuntimeError("NAS-Archivtransfer fehlgeschlagen")
+
+        try:
+            with ThreadPoolExecutor(max_workers=max(1, min(workers, len(batches))),
+                                    thread_name_prefix="nas-download") as pool:
+                source = iter(batches)
+                pending = set()
+                for _ in range(max(1, min(workers, len(batches)))):
+                    batch = next(source, None)
+                    if batch is not None:
+                        pending.add(pool.submit(download, batch))
+                while pending:
+                    completed, pending = wait(pending, return_when=FIRST_COMPLETED)
+                    for future in completed:
+                        try:
+                            verified += future.result()
+                        except Exception:
+                            stop_event.set()
+                            for other in pending:
+                                other.cancel()
+                            raise
+                    for _ in completed:
+                        batch = next(source, None)
+                        if batch is not None and not stop_event.is_set():
+                            pending.add(pool.submit(download, batch))
+        finally:
+            for client in clients:
+                client.close()
+        if stop_event.is_set():
+            raise RuntimeError("Download abgebrochen")
+        return verified, []
+
     def _start_download_queue(self, pairs):
         """pairs: list of (remote_abs_posix_path, local_abs_path)."""
         if not pairs:
@@ -1389,6 +1490,7 @@ class MixinTransfer:
 
         lbl_file = tk.Label(body, text=self.t("msg.upload_file_label"), bg=self.color_surface_alt, fg=self.color_text, font=self.font_bold, anchor="w")
         lbl_file.pack(fill=tk.X)
+        lbl_file.config(text=self.t("explorer.loading"))
         lbl_target = tk.Label(body, text=self.t("msg.download_target_local", path=self.explorer_local_cwd), bg=self.color_surface_alt, fg=self.color_text_muted, font=self.font_base, anchor="w", wraplength=520, justify=tk.LEFT)
         lbl_target.pack(fill=tk.X, pady=(6, 10))
 
@@ -1413,6 +1515,7 @@ class MixinTransfer:
 
         def on_cancel():
             cancel_evt.set()
+            stop_evt.set()
             try:
                 pw.title(self.t("msg.upload_cancelling"))
             except Exception:
@@ -1421,232 +1524,154 @@ class MixinTransfer:
         btn_cancel = self.create_modern_btn(btn_row, self.t("msg.upload_cancel"), on_cancel, self.color_root)
         btn_cancel.pack(side=tk.RIGHT)
 
-        state = {"last_t": time.time(), "last_b": 0, "speed": 0.0}
-        progress = {"overall_done": 0, "file_base": 0, "file_size": 0}
+        stop_evt = threading.Event()
+        events = queue.SimpleQueue()
+        connection = self._ssh_capture_conn()
+        active = {}
+        completed_count = 0
+        completed_bytes = 0
+        state = {"last_t": time.monotonic(), "last_b": 0, "speed": 0.0}
 
-        def ui_update(overall_done, overall_total, file_done, file_total):
-            ot = overall_total if overall_total and overall_total > 0 else 1
-            pb_total["maximum"] = ot
-            pb_total["value"] = min(overall_done, ot)
-            pct = int((overall_done / ot) * 100) if ot else 0
-            lbl_left.config(text=f"{pct}% ({self._fmt_bytes(overall_done)} / {self._fmt_bytes(ot)})")
-
-            ft = file_total if file_total and file_total > 0 else 1
-            pb_file["maximum"] = ft
-            pb_file["value"] = min(file_done, ft)
-
-            now = time.time()
+        def poll_progress() -> None:
+            nonlocal completed_count, completed_bytes
+            for _ in range(1000):
+                try:
+                    event = events.get_nowait()
+                except queue.Empty:
+                    break
+                if event[0] == "done":
+                    _, error, checked, bad = event
+                    done(error, checked, bad)
+                    return
+                _, index, remote, amount, size, complete = event
+                if complete:
+                    active.pop(index, None)
+                    completed_count += 1
+                    completed_bytes += amount
+                else:
+                    active[index] = (remote, amount, size)
+            count = len(pairs)
+            fraction = sum(
+                min(amount / size, 1.0) if size else 0.0
+                for _, amount, size in active.values()
+            )
+            pb_total["maximum"] = count
+            pb_total["value"] = min(count, completed_count + fraction)
+            pct = int(100 * min(count, completed_count + fraction) / count)
+            lbl_left.config(text=f"{pct}% ({completed_count}/{count})")
+            running = list(active.values())
+            if running:
+                lbl_file.config(text=" | ".join(posixpath.basename(remote) for remote, _, _ in running[-3:]))
+            active_bytes = sum(amount for _, amount, _ in running)
+            active_size = sum(size or 0 for _, _, size in running)
+            pb_file["maximum"] = max(active_size, 1)
+            pb_file["value"] = min(active_bytes, max(active_size, 1))
+            transferred = completed_bytes + sum(amount for _, amount, _ in active.values())
+            now = time.monotonic()
             dt = max(0.001, now - state["last_t"])
-            db = max(0, overall_done - state["last_b"])
-            inst_speed = db / dt
-            state["speed"] = (state["speed"] * 0.80) + (inst_speed * 0.20)
-            state["last_t"] = now
-            state["last_b"] = overall_done
+            speed = max(0, transferred - state["last_b"]) / dt
+            state["speed"] = state["speed"] * 0.7 + speed * 0.3
+            state["last_t"], state["last_b"] = now, transferred
+            lbl_right.config(text=f"{self._fmt_bytes(state['speed'])}/s")
+            pw.after(100, poll_progress)
 
-            eta = "--:--"
-            if ot > 0 and state["speed"] > 1:
-                eta = self._fmt_eta((ot - overall_done) / state["speed"])
-            lbl_right.config(text=f"{self._fmt_bytes(state['speed'])}/s • ETA {eta}")
+        def worker() -> None:
+            error = None
+            checked = 0
+            bad = []
 
-        def worker():
-            ssh = None
-            err = None
-            total_bytes = 0
-            sizes = []
-            dl_fail_note = [""]
-            verify_bad = []
-            verify_checked = 0
-
-            def connect_ssh_dl():
-                nonlocal ssh
-                if ssh is not None:
-                    try:
-                        ssh.close()
-                    except Exception:
-                        pass
-                    time.sleep(0.12)
-                pk = _paramiko()
-                ssh = pk.SSHClient()
-                self._prepare_ssh_client(ssh)
-                ssh.connect(
-                    self.entry_ip.get(),
-                    **self._ssh_connect_kwargs(
-                        timeout=30,
-                        banner_timeout=60,
-                        auth_timeout=60,
-                        look_for_keys=False,
-                        allow_agent=False,
-                        compress=False,
-                    ),
-                )
-                self._paramiko_tune_fast_transfer(ssh, for_upload=False)
+            def report(index: int, remote: str, amount: int, size: int | None, complete: bool) -> None:
+                events.put(("progress", index, remote, amount, size, complete))
 
             try:
-                connect_ssh_dl()
-
-                for remote_path, _lp in pairs:
-                    if cancel_evt.is_set():
-                        raise RuntimeError("Download abgebrochen")
-                    fsz = self._remote_file_size_via_ssh(ssh, remote_path)
-                    sizes.append(fsz)
-                    total_bytes += max(fsz, 1)
-
-                done_b = 0
-                for idx, (remote_path, local_path) in enumerate(pairs, start=1):
-                    if cancel_evt.is_set():
-                        raise RuntimeError("Download abgebrochen")
-
-                    fsz = sizes[idx - 1]
-                    progress["file_base"] = done_b
-                    progress["file_size"] = fsz
-
-                    parent = os.path.dirname(local_path)
-                    if parent:
-                        os.makedirs(self._win_long_path_local(parent), exist_ok=True)
-
-                    dl_fail_note[0] = (
-                        f"Datei [{idx}/{len(pairs)}]\n"
-                        f"NAS:   {remote_path}\n"
-                        f"Lokal: {local_path}"
-                    )
-                    self.root.after(0, lambda r=remote_path, lp=local_path, i=idx, n=len(pairs): lbl_file.config(text=f"[{i}/{n}] {r} → {lp}"))
-
-                    def cb(transferred, total, _done=done_b, _fsz=fsz, _tb=total_bytes):
-                        if cancel_evt.is_set():
-                            raise RuntimeError("Download abgebrochen")
-                        ttot = total if total and total > 0 else _fsz
-                        overall_done = _done + transferred
-                        self.root.after(0, lambda od=overall_done, ot=_tb, fd=transferred, ft=ttot: ui_update(od, ot, fd, ft))
-
-                    attempt = 0
-                    while True:
-                        attempt += 1
-                        try:
-                            self._download_remote_file_via_ssh_cat(
-                                ssh,
-                                remote_path,
-                                local_path,
-                                callback=cb,
-                                expected_size=fsz,
-                            )
-                            lpv = self._win_long_path_local(local_path)
-                            lsz = os.path.getsize(lpv) if os.path.isfile(lpv) else -1
-                            verify_checked += 1
-                            if int(lsz) != int(fsz):
-                                verify_bad.append((remote_path, local_path, fsz, lsz))
-                            break
-                        except RuntimeError:
-                            raise
-                        except Exception as e:
-                            if cancel_evt.is_set():
-                                raise RuntimeError("Download abgebrochen")
-                            if attempt >= 6 or not self._is_transfer_connection_lost(e):
-                                raise
-                            try:
-                                lp = self._win_long_path_local(local_path)
-                                if os.path.isfile(lp):
-                                    os.remove(lp)
-                            except OSError:
-                                pass
-                            time.sleep(0.35 + 0.15 * attempt)
-                            connect_ssh_dl()
-                    done_b += max(fsz, 1)
-                    self.root.after(0, lambda od=done_b, ot=total_bytes, fd=fsz, ft=fsz: ui_update(od, ot, fd, ft))
-
-            except Exception as e:
-                err = e
+                checked, bad = self._run_parallel_downloads(pairs, connection, stop_evt, report)
+            except Exception as exc:
+                error = exc
             finally:
-                try:
-                    if ssh:
-                        ssh.close()
-                except Exception:
-                    pass
+                events.put(("done", error, checked, bad))
 
-            def done():
-                try:
-                    btn_cancel.config(state="disabled")
-                except Exception:
-                    pass
-                try:
-                    pw.destroy()
-                except Exception:
-                    pass
-                if err:
-                    if cancel_evt.is_set():
-                        messagebox.showinfo(self.t("msg.download_title"), self.t("msg.download_aborted"))
-                        append_transfer_log(
-                            self._app_data_dir(),
-                            self.t("msg.transfer_log_download_aborted", n=len(pairs)),
-                            "INFO",
-                        )
-                    else:
-                        note = dl_fail_note[0] if dl_fail_note[0] else ""
-                        body = str(err) if err else self.t("msg.transfer_unknown_error")
-                        if note:
-                            body = f"{body}\n\n{note}"
-                        messagebox.showerror(self.t("msg.download_failed_title"), body)
-                        append_transfer_log(
-                            self._app_data_dir(),
-                            self.t("msg.transfer_log_download_error", body=body[:500]),
-                            "ERROR",
-                        )
+        def done(err, verify_checked, verify_bad):
+            try:
+                btn_cancel.config(state="disabled")
+            except Exception:
+                pass
+            try:
+                pw.destroy()
+            except Exception:
+                pass
+            if err:
+                if cancel_evt.is_set():
+                    messagebox.showinfo(self.t("msg.download_title"), self.t("msg.download_aborted"))
+                    append_transfer_log(
+                        self._app_data_dir(),
+                        self.t("msg.transfer_log_download_aborted", n=len(pairs)),
+                        "INFO",
+                    )
                 else:
-                    if verify_bad:
-                        lines = []
-                        for r, lp, exs, got in verify_bad[:8]:
-                            lines.append(
-                                self.t(
-                                    "msg.download_verify_line",
-                                    path=r,
-                                    expected=exs,
-                                    local=got,
-                                    local_path=lp,
-                                )
+                    body = str(err) if err else self.t("msg.transfer_unknown_error")
+                    messagebox.showerror(self.t("msg.download_failed_title"), body)
+                    append_transfer_log(
+                        self._app_data_dir(),
+                        self.t("msg.transfer_log_download_error", body=body[:500]),
+                        "ERROR",
+                    )
+            else:
+                if verify_bad:
+                    lines = []
+                    for r, lp, exs, got in verify_bad[:8]:
+                        lines.append(
+                            self.t(
+                                "msg.download_verify_line",
+                                path=r,
+                                expected=exs,
+                                local=got,
+                                local_path=lp,
                             )
-                        more_suffix = ""
-                        if len(verify_bad) > 8:
-                            more_suffix = self.t("msg.transfer_verify_more", n=len(verify_bad) - 8)
-                        messagebox.showwarning(
-                            self.t("msg.download_verify_warn_title"),
-                            self.t(
-                                "msg.upload_verify_warn_body",
-                                n_files=len(pairs),
-                                checked=verify_checked,
-                                mismatches=len(verify_bad),
-                                details="\n".join(lines),
-                                more_suffix=more_suffix,
-                            ),
                         )
-                        append_transfer_log(
-                            self._app_data_dir(),
-                            self.t(
-                                "msg.transfer_log_download_warn",
-                                n_files=len(pairs),
-                                n_bad=len(verify_bad),
-                            ),
-                            "WARN",
-                        )
-                    else:
-                        messagebox.showinfo(
-                            self.t("msg.download_title"),
-                            self.t(
-                                "msg.download_complete",
-                                n_files=len(pairs),
-                                checked=verify_checked,
-                            ),
-                        )
-                        append_transfer_log(
-                            self._app_data_dir(),
-                            self.t(
-                                "msg.transfer_log_download_ok",
-                                n_files=len(pairs),
-                                checked=verify_checked,
-                            ),
-                            "INFO",
-                        )
-                    self.root.after(200, self.explorer_local_refresh)
+                    more_suffix = ""
+                    if len(verify_bad) > 8:
+                        more_suffix = self.t("msg.transfer_verify_more", n=len(verify_bad) - 8)
+                    messagebox.showwarning(
+                        self.t("msg.download_verify_warn_title"),
+                        self.t(
+                            "msg.upload_verify_warn_body",
+                            n_files=len(pairs),
+                            checked=verify_checked,
+                            mismatches=len(verify_bad),
+                            details="\n".join(lines),
+                            more_suffix=more_suffix,
+                        ),
+                    )
+                    append_transfer_log(
+                        self._app_data_dir(),
+                        self.t(
+                            "msg.transfer_log_download_warn",
+                            n_files=len(pairs),
+                            n_bad=len(verify_bad),
+                        ),
+                        "WARN",
+                    )
+                else:
+                    messagebox.showinfo(
+                        self.t("msg.download_title"),
+                        self.t(
+                            "msg.download_complete",
+                            n_files=len(pairs),
+                            checked=verify_checked,
+                        ),
+                    )
+                    append_transfer_log(
+                        self._app_data_dir(),
+                        self.t(
+                            "msg.transfer_log_download_ok",
+                            n_files=len(pairs),
+                            checked=verify_checked,
+                        ),
+                        "INFO",
+                    )
+                self.root.after(200, self.explorer_local_refresh)
 
-            self.root.after(0, done)
 
         pw.protocol("WM_DELETE_WINDOW", on_cancel)
+        pw.after(100, poll_progress)
         threading.Thread(target=worker, daemon=True).start()

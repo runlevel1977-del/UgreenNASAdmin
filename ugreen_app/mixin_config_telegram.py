@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import logging
 import os
 import posixpath
 import shutil
@@ -92,6 +93,9 @@ class MixinConfigTelegram:
             "nas_admin_connection.json",
             "app_settings.json",
             "telegram_notify.json",
+            "ssh_known_hosts.json",
+            "ugos_tls_certs.json",
+            "network_map.json",
             "qnap_smb_prefs.json",
             "nas_watch_local.json",
             "nas_daily_report_local.json",
@@ -104,8 +108,16 @@ class MixinConfigTelegram:
             if os.path.isfile(src) and not os.path.isfile(dst):
                 try:
                     shutil.copy2(src, dst)
-                except OSError:
-                    pass
+                except OSError as exc:
+                    logging.getLogger(__name__).warning("Konfiguration %s nicht migriert: %s", name, exc)
+
+        src_images = os.path.join(exe_dir, "network_map_bilder")
+        dst_images = os.path.join(target_dir, "network_map_bilder")
+        if os.path.isdir(src_images) and not os.path.exists(dst_images):
+            try:
+                shutil.copytree(src_images, dst_images, symlinks=True)
+            except OSError as exc:
+                logging.getLogger(__name__).warning("Kartenbilder nicht migriert: %s", exc)
 
     def _app_data_dir(self):
         """Konfiguration: PyInstaller neben EXE wenn beschreibbar, sonst per-User Ort (Windows: LocalAppData)."""
@@ -322,6 +334,8 @@ class MixinConfigTelegram:
             return
         self._connection_active_index = idx
         self._connection_apply_profile_to_ui(profs[idx])
+        if getattr(self, "telegram_thread", None) is not None:
+            self.telegram_restart_monitor()
         try:
             self._ssh_mgr.close()
         except Exception:
@@ -354,6 +368,8 @@ class MixinConfigTelegram:
         del profs[self._connection_active_index]
         self._connection_active_index = max(0, self._connection_active_index - 1)
         self._connection_apply_profile_to_ui(profs[self._connection_active_index])
+        if getattr(self, "telegram_thread", None) is not None:
+            self.telegram_restart_monitor()
         self._connection_refresh_profile_combo()
         try:
             self._ssh_mgr.close()
@@ -1981,12 +1997,23 @@ if __name__ == "__main__":
         return data
 
     def _collect_app_settings_from_ui(self):
-        smtp_port_raw = (self.entry_settings_smtp_port.get().strip() if hasattr(self, "entry_settings_smtp_port") else "587") or "587"
-        try:
-            smtp_port = int(smtp_port_raw)
-        except ValueError:
-            smtp_port = 587
-        smtp_port = max(1, min(65535, smtp_port))
+        def read_number(widget_name: str, label: str, default: int, low: int, high: int) -> int:
+            widget = getattr(self, widget_name, None)
+            if widget is None:
+                return default
+            try:
+                value = int(widget.get().strip())
+                if not low <= value <= high:
+                    raise ValueError
+            except (ValueError, tk.TclError):
+                widget.focus_set()
+                raise ValueError(f"{label}: {low}–{high}") from None
+            return value
+
+        smtp_port = read_number("entry_settings_smtp_port", "SMTP-Port", 587, 1, 65535)
+        ugos_port = read_number("entry_settings_ugos_api_port", "UGOS-Port", 9443, 1, 65535)
+        cmd_timeout = read_number("entry_settings_ssh_cmd_timeout", "SSH-Timeout", 120, 5, 3600)
+        long_timeout = read_number("entry_settings_ssh_long_timeout", "SSH-Long-Timeout", 0, 0, 86400)
         self._second_nas_peer_commit_ui_to_list()
         peers_src = getattr(self, "_second_nas_peer_profiles", None)
         if not peers_src:
@@ -2031,20 +2058,7 @@ if __name__ == "__main__":
             "docker_update": docker_prev,
             "dashboard": dash_prev,
             "ugos_api": {
-                "port": max(
-                    1,
-                    min(
-                        65535,
-                        int(
-                            (
-                                self.entry_settings_ugos_api_port.get().strip()
-                                if hasattr(self, "entry_settings_ugos_api_port")
-                                else "9443"
-                            )
-                            or "9443"
-                        ),
-                    ),
-                ),
+                "port": ugos_port,
                 "use_https": bool(self.var_settings_ugos_api_https.get())
                 if hasattr(self, "var_settings_ugos_api_https")
                 else True,
@@ -2053,34 +2067,8 @@ if __name__ == "__main__":
                 else False,
             },
             "ssh": {
-                "cmd_timeout_sec": max(
-                    5,
-                    min(
-                        3600,
-                        int(
-                            (
-                                self.entry_settings_ssh_cmd_timeout.get().strip()
-                                if hasattr(self, "entry_settings_ssh_cmd_timeout")
-                                else "120"
-                            )
-                            or "120"
-                        ),
-                    ),
-                ),
-                "long_timeout_sec": max(
-                    0,
-                    min(
-                        86400,
-                        int(
-                            (
-                                self.entry_settings_ssh_long_timeout.get().strip()
-                                if hasattr(self, "entry_settings_ssh_long_timeout")
-                                else "0"
-                            )
-                            or "0"
-                        ),
-                    ),
-                ),
+                "cmd_timeout_sec": cmd_timeout,
+                "long_timeout_sec": long_timeout,
             },
             "window": dict(prev.get("window") or {}),
         }
@@ -2434,7 +2422,11 @@ if __name__ == "__main__":
     def settings_save_from_ui(self):
         if not self._danger_gate():
             return
-        cfg = self._collect_app_settings_from_ui()
+        try:
+            cfg = self._collect_app_settings_from_ui()
+        except (ValueError, tk.TclError) as exc:
+            messagebox.showerror(self.t("settings.title"), str(exc))
+            return
         path = os.path.abspath(self._app_settings_path())
         try:
             # Verbindungsdaten parallel in die bestehende Connection-Datei schreiben.
@@ -2442,9 +2434,9 @@ if __name__ == "__main__":
                 return
             write_settings_json(path, cfg)
             try:
-                self.ensure_script_notify_runner_on_nas(cfg)
-            except Exception:
-                pass
+                synced, sync_detail = self.ensure_script_notify_runner_on_nas(cfg)
+            except (OSError, RuntimeError, ValueError) as exc:
+                synced, sync_detail = False, str(exc)
             try:
                 self._settings_privacy_fill_cache_from_cfg(cfg)
                 self._settings_privacy_apply_from_cfg(cfg)
@@ -2459,6 +2451,8 @@ if __name__ == "__main__":
             if hasattr(self, "settings_output"):
                 self.settings_output.delete("1.0", tk.END)
                 self.settings_output.insert("1.0", self.t("settings.saved", path=path))
+            if not synced:
+                messagebox.showwarning(self.t("settings.title"), self.t("settings.script_notify_sync_fail", err=sync_detail or "unknown"))
             self._update_settings_status_badges(cfg)
             if hasattr(self, "_n2n_refresh_peer_pane_title"):
                 self._n2n_refresh_peer_pane_title()
@@ -2506,14 +2500,24 @@ if __name__ == "__main__":
             base = {}
         else:
             try:
-                base = read_settings_json(p)
-            except Exception:
+                loaded = read_settings_json(p)
+                base = loaded if isinstance(loaded, dict) else {}
+            except (OSError, ValueError, RuntimeError) as exc:
+                logging.getLogger(__name__).warning("Telegram-Konfiguration nicht lesbar: %s", type(exc).__name__)
                 base = {}
-        tok, cid = self._settings_telegram_creds()
-        if tok:
-            base["bot_token"] = tok
-        if cid:
-            base["chat_id"] = cid
+        # Central settings own the complete destination, including cleared fields.
+        base["bot_token"] = ""
+        base["chat_id"] = ""
+        settings_path = self._app_settings_path()
+        if os.path.isfile(settings_path):
+            try:
+                settings = read_settings_json(settings_path)
+                telegram = settings.get("telegram") if isinstance(settings, dict) else None
+                if isinstance(telegram, dict):
+                    base["bot_token"] = str(telegram.get("bot_token") or "").strip()
+                    base["chat_id"] = str(telegram.get("chat_id") or "").strip()
+            except (OSError, ValueError, RuntimeError):
+                return {"enabled": False, "bot_token": "", "chat_id": ""}
         return base
 
     def telegram_load_ui_from_file(self):
@@ -2579,7 +2583,7 @@ if __name__ == "__main__":
             return
         path = os.path.abspath(self._telegram_config_path())
         try:
-            write_settings_json(path, cfg)
+            write_settings_json(path, {key: value for key, value in cfg.items() if key not in ("bot_token", "chat_id")})
         except Exception as e:
             messagebox.showerror(self.t("msg.telegram"), self.t("msg.telegram_save_failed", e=e))
             return
@@ -2600,7 +2604,7 @@ if __name__ == "__main__":
             pass
 
     def telegram_send_raw(self, text, cfg=None):
-        cfg = cfg or self._telegram_load_config()
+        cfg = self._telegram_load_config() if cfg is None else cfg
         token = (cfg.get("bot_token") or "").strip()
         chat = str(cfg.get("chat_id") or "").strip()
         if not token or not chat:
@@ -2656,7 +2660,8 @@ if __name__ == "__main__":
         if not (cfg.get("bot_token") or "").strip() or not str(cfg.get("chat_id") or "").strip():
             self._telegram_set_status(self.t("msg.telegram_status_no_token"))
             return
-        self.telegram_thread = threading.Thread(target=self._telegram_monitor_worker, daemon=True)
+        connection = self._ssh_capture_conn()
+        self.telegram_thread = threading.Thread(target=self._telegram_monitor_worker, args=(connection,), daemon=True)
         self.telegram_thread.start()
         self._telegram_set_status(
             self.t("msg.telegram_status_running", interval=cfg.get("interval_sec", 300))
@@ -2669,8 +2674,28 @@ if __name__ == "__main__":
         last = self._telegram_cooldown.get(key, 0)
         if now - last < cooldown_sec:
             return False
-        self._telegram_cooldown[key] = now
-        return True
+        failed = getattr(self, "_telegram_failed_at", {})
+        return now - failed.get(key, 0) >= 30
+
+    def _telegram_send_alert(self, key: tuple[str, str], ignore_cooldown: bool, text: str, cfg: dict) -> None:
+        """Record cooldown only after delivery; throttle failed attempts briefly."""
+        if not ignore_cooldown:
+            current = self._telegram_load_config()
+            if (not current.get("enabled") or
+                    any(current.get(field) != cfg.get(field) for field in ("bot_token", "chat_id"))):
+                return
+        ok, detail = self.telegram_send_raw(text, cfg)
+        now = time.time()
+        if ignore_cooldown:
+            return
+        if ok:
+            self._telegram_cooldown[key] = now
+            getattr(self, "_telegram_failed_at", {}).pop(key, None)
+        else:
+            if not hasattr(self, "_telegram_failed_at"):
+                self._telegram_failed_at = {}
+            self._telegram_failed_at[key] = now
+            logging.getLogger(__name__).warning("Telegram-Warnung nicht zugestellt: %s", detail)
 
     def _telegram_parse_volume_usage(self, df_out):
         rows = []
@@ -2749,6 +2774,7 @@ if __name__ == "__main__":
         temp_max = float(cfg.get("temp_warn_c", 80))
         cool = int(cfg.get("cooldown_sec", 3600))
         fan_min = max(0, min(50000, int(cfg.get("fan_min_rpm", 200))))
+        device = self._ssh_conn_now()[0]
         host = "NAS"
         try:
             hn = self.run_ssh_cmd("hostname", True, update_status=False)
@@ -2759,21 +2785,21 @@ if __name__ == "__main__":
 
         df = self.run_ssh_cmd("df -P 2>/dev/null", True, update_status=False)
         if nas_utils.looks_like_ssh_error_output(df):
-            if self._telegram_cooldown_ok("ssh_fail", cool, ignore_cooldown):
-                self.telegram_send_raw(f"⚠️ {host}\nSSH-Check fehlgeschlagen (df).", cfg)
+            if self._telegram_cooldown_ok((device, "ssh_fail"), cool, ignore_cooldown):
+                self._telegram_send_alert((device, 'ssh_fail'), ignore_cooldown, f"⚠️ {host}\nSSH-Check fehlgeschlagen (df).", cfg)
             return
         for mount, pct in self._telegram_parse_volume_usage(df):
             if pct >= crit:
-                if self._telegram_cooldown_ok(f"diskcrit_{mount}", cool, ignore_cooldown):
-                    self.telegram_send_raw(f"🔴 {host}\nSpeicher KRITISCH: {mount} bei {pct}% belegt.", cfg)
+                if self._telegram_cooldown_ok((device, f"diskcrit_{mount}"), cool, ignore_cooldown):
+                    self._telegram_send_alert((device, f'diskcrit_{mount}'), ignore_cooldown, f"🔴 {host}\nSpeicher KRITISCH: {mount} bei {pct}% belegt.", cfg)
             elif pct >= warn:
-                if self._telegram_cooldown_ok(f"diskwarn_{mount}", cool, ignore_cooldown):
-                    self.telegram_send_raw(f"🟠 {host}\nSpeicher Warnung: {mount} bei {pct}% belegt (Schwelle {warn}%).", cfg)
+                if self._telegram_cooldown_ok((device, f"diskwarn_{mount}"), cool, ignore_cooldown):
+                    self._telegram_send_alert((device, f'diskwarn_{mount}'), ignore_cooldown, f"🟠 {host}\nSpeicher Warnung: {mount} bei {pct}% belegt (Schwelle {warn}%).", cfg)
 
         md = self.run_ssh_cmd("cat /proc/mdstat 2>/dev/null", True, update_status=False)
         bad, snippet = self._telegram_raid_suspicious(md)
-        if bad and self._telegram_cooldown_ok("raid", cool, ignore_cooldown):
-            self.telegram_send_raw(f"🔴 {host}\nRAID / mdstat auffällig:\n{snippet}", cfg)
+        if bad and self._telegram_cooldown_ok((device, "raid"), cool, ignore_cooldown):
+            self._telegram_send_alert((device, 'raid'), ignore_cooldown, f"🔴 {host}\nRAID / mdstat auffällig:\n{snippet}", cfg)
 
         sens = self.run_ssh_cmd(
             "sh -c 'for z in /sys/class/thermal/thermal_zone*/temp; do [ -r \"$z\" ] && cat \"$z\"; done' 2>/dev/null",
@@ -2781,8 +2807,8 @@ if __name__ == "__main__":
             update_status=False,
         )
         tmax = self._telegram_max_temp_c(sens)
-        if tmax >= temp_max and self._telegram_cooldown_ok("temp", cool, ignore_cooldown):
-            self.telegram_send_raw(f"🟠 {host}\nTemperatur-Warnung: ca. {tmax:.1f}°C (Schwelle {temp_max:.0f}°C).", cfg)
+        if tmax >= temp_max and self._telegram_cooldown_ok((device, "temp"), cool, ignore_cooldown):
+            self._telegram_send_alert((device, 'temp'), ignore_cooldown, f"🟠 {host}\nTemperatur-Warnung: ca. {tmax:.1f}°C (Schwelle {temp_max:.0f}°C).", cfg)
 
         fan_raw = self.run_ssh_cmd(
             "sudo -n cat /proc/it86/fan 2>/dev/null || cat /proc/it86/fan 2>/dev/null || "
@@ -2794,15 +2820,15 @@ if __name__ == "__main__":
         if not nas_utils.looks_like_ssh_error_output(fan_raw or ""):
             rpms = self._telegram_parse_fan_rpm(fan_raw)
             if not rpms:
-                if self._telegram_cooldown_ok("fan_unread", cool, ignore_cooldown):
-                    self.telegram_send_raw(
+                if self._telegram_cooldown_ok((device, "fan_unread"), cool, ignore_cooldown):
+                    self._telegram_send_alert((device, 'fan_unread'), ignore_cooldown,
                         f"🟠 {host}\nLüfter: RPM nicht lesbar (it86/hwmon).",
                         cfg,
                     )
             elif fan_min > 0:
                 lowest = min(r for _n, r in rpms)
-                if lowest <= fan_min and self._telegram_cooldown_ok("fan_low", cool, ignore_cooldown):
-                    self.telegram_send_raw(
+                if lowest <= fan_min and self._telegram_cooldown_ok((device, "fan_low"), cool, ignore_cooldown):
+                    self._telegram_send_alert((device, 'fan_low'), ignore_cooldown,
                         f"🟠 {host}\nLüfter-Warnung: niedrigste Drehzahl {lowest} RPM (Schwelle {fan_min}).",
                         cfg,
                     )
@@ -2817,14 +2843,18 @@ if __name__ == "__main__":
         if not (cfg.get("bot_token") or "").strip() or not str(cfg.get("chat_id") or "").strip():
             messagebox.showwarning(self.t("msg.telegram"), self.t("msg.telegram_token_chat"))
             return
-        threading.Thread(
-            target=lambda c=dict(cfg): self._telegram_run_checks_once(ignore_cooldown=True, cfg_override=c),
-            daemon=True,
-        ).start()
+        connection = self._ssh_capture_conn()
+
+        def run_check() -> None:
+            self._ssh_bind_thread(connection)
+            self._telegram_run_checks_once(ignore_cooldown=True, cfg_override=dict(cfg))
+
+        threading.Thread(target=run_check, daemon=True).start()
         self._telegram_set_status(self.t("msg.telegram_manual_check_running"))
         messagebox.showinfo(self.t("msg.telegram"), self.t("msg.telegram_check_started"))
 
-    def _telegram_monitor_worker(self):
+    def _telegram_monitor_worker(self, connection):
+        self._ssh_bind_thread(connection)
         stop_event = self.telegram_stop_event
         while not stop_event.is_set():
             cfg = self._telegram_load_config()

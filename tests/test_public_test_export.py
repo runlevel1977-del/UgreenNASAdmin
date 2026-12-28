@@ -9,6 +9,7 @@ from tools import sync_public_repo as sync
 _PRIVATE_ONLY_TESTS = frozenset({
     "test_transfer_hub_routes.py",
     "test_wake_sync_routes.py",
+    "test_ugos_review_2026_10.py",
 })
 
 
