@@ -2,6 +2,9 @@
 import os
 import sys
 
+# ImageMath is unused. Keep the affected Pillow implementation out of releases.
+EXCLUDED_PIL_MODULES = ["PIL.ImageMath", "PIL._imagingmath", "_imagingmath"]
+
 # Spec liegt unter packaging/ — Projektroot ist eine Ebene höher
 PROJECT = os.path.abspath(os.path.join(SPECPATH, os.pardir))
 MAIN = os.path.join(PROJECT, "ugreen_nas_admin.py")
@@ -121,7 +124,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    excludes=EXCLUDED_PIL_MODULES,
     noarchive=False,
     optimize=0,
 )

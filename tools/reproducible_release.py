@@ -19,6 +19,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from tools.release_source_guard import release_source_state, export_committed_sources, reject_runtime_files
 from tools.artifact_inventory import native_inventory
+from tools.audit_release_dependencies import check_bundle, check_source_exclusion
 
 LOCK = Path("packaging/build-environment.lock.json")
 PINS = Path("packaging/requirements-build.lock.txt")
@@ -135,6 +136,8 @@ def build(root, iscc, output):
         if not (portable/"UgreenNASAdmin.exe").is_file() or not installer.is_file():
             raise ValueError("Build did not produce expected artifacts")
         reject_runtime_files(portable)
+        check_source_exclusion(source)
+        check_bundle(portable)
         result = Path(temporary)/"result"
         result.mkdir()
         shutil.copytree(portable, result/"portable")

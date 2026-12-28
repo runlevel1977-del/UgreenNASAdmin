@@ -83,6 +83,7 @@ PACKAGING_FILES = frozenset(
 
 TOOL_FILES = frozenset(
     {
+        "audit_release_dependencies.py",
         "build_python.py",
         "build_handbuch_pdf.py",
         "build_handbook_en_pdf.py",
@@ -150,6 +151,7 @@ SENSITIVE_UGREEN_FILES = frozenset(
 
 PUBLIC_TEST_FILES = frozenset(
     {
+        "test_audit_release_dependencies.py",
         "run_offline_suite.py",
         "test_public_release_binding.py",
         "test_private_runtime.py",

@@ -85,9 +85,13 @@ class ReproducibleReleaseTests(unittest.TestCase):
                  patch.object(release,"release_source_state",return_value={"source_commit":"a"*40}), \
                  patch.object(release,"export_committed_sources",side_effect=export), \
                  patch.object(release,"environment",return_value=lock), \
+                 patch.object(release,"check_source_exclusion") as source_check, \
+                 patch.object(release,"check_bundle") as bundle_check, \
                  patch.object(release.subprocess,"check_output",return_value=b"12345"), \
                  patch.object(release.subprocess,"run",side_effect=run):
                 manifest=release.build(root,root/"ISCC.exe",output)
+            source_check.assert_called_once()
+            bundle_check.assert_called_once()
             self.assertEqual(release.verify_record(output),manifest)
             self.assertIn("portable/UgreenNASAdmin.exe",manifest["artifacts_sha256"])
             self.assertEqual(manifest["source"]["source_commit"],"a"*40)

@@ -50,3 +50,18 @@ ausgeführt, signiert oder veröffentlicht und kein bestehender Tag verändert.
 Vor dem Release den gesamten Ablauf mit einem eigenen Test-Tag und künstlichen
 Artefakten in einer separaten Testumgebung abnehmen. Anschließend die tatsächlichen
 veröffentlichten Dateien unabhängig herunterladen und Hash/Signatur prüfen.
+
+## Befristete Pillow-Ausnahme
+
+Das Audit meldet für Pillow 13.0.0 CVE-2026-137940. Betroffen sind
+Ganzzahldivision und Modulo in ImageMath. Die App verwendet dieses Modul
+nicht. Der Build schließt PIL.ImageMath und PIL._imagingmath aus und prüft
+den erzeugten Programmordner und das eingebettete Python-Archiv.
+
+Die vollständigen Auditberichte bleiben als CI-Artefakte erhalten. Nur diese
+CVE für Pillow 13.0.0 wird bis einschließlich 27.01.2027 akzeptiert.
+Andere Befunde und ein abgelaufener Zeitraum lassen das Audit fehlschlagen.
+Sobald ein korrigiertes Pillow veröffentlicht wird, sind Lockdateien und
+Ausnahme zu überprüfen und die Ausnahme zu entfernen.
+
+Quelle: https://github.com/advisories/GHSA-rr9w-vmjp-9cg9

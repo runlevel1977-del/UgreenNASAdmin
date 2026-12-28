@@ -30,10 +30,10 @@ jobs:
         run: python -B tests/run_offline_suite.py
       - name: Audit installed CI dependency set
         if: always()
-        run: python -m pip_audit --format cyclonedx-json --output dependency-audit.json
+        run: python -B tools/audit_release_dependencies.py --output dependency-audit.json
       - name: Audit release lock when supplied by maintainer
         if: ${{ always() && hashFiles('packaging/requirements-build.lock.txt') != '' }}
-        run: python -m pip_audit --no-deps --disable-pip -r packaging/requirements-build.lock.txt --format cyclonedx-json --output release-dependency-audit.json
+        run: python -B tools/audit_release_dependencies.py --requirements packaging/requirements-build.lock.txt --output release-dependency-audit.json
       - name: Retain audit evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
