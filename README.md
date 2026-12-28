@@ -25,6 +25,11 @@ Desktop **control center** for an **Ugreen (and compatible) NAS** over **SSH**: 
 
 **Auto-update:** When a newer release is on GitHub, the app downloads `UgreenNASAdmin_setup_*.exe`, verifies an **Ed25519 signature** (`.sig` asset, key embedded in the app), **signed update metadata** (installer identity + version), and the **SHA-256** digest, then runs the installer (ℹ Info → **Check for updates**).
 
+### Public 23.8.94
+
+- The Windows package leaves out unused Pillow ImageMath. The release check looks for both the Python module and the C extension in the program folder and the embedded archive. Details are in the [changelog](CHANGELOG.md).
+- **Deutsch:** Das Windows-Paket lässt das ungenutzte Pillow-Modul ImageMath weg. Die Release-Prüfung sucht das Python-Modul und die C-Erweiterung im Programmordner und im eingebetteten Archiv. Einzelheiten stehen im [Changelog](CHANGELOG.md).
+
 ### Public 23.8.93
 
 - Explorer navigation and Unicode names are corrected. NAS downloads use up to three bundled SSH streams. Single and ZIP uploads preserve the UGOS archive bit. Backup, Telegram, cron and configuration fixes are listed in the [changelog](CHANGELOG.md).

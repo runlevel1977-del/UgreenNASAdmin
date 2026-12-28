@@ -11,6 +11,20 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 EXPIRES = date(2027, 1, 28)
 EXCLUDED = frozenset({"PIL.ImageMath", "PIL._imagingmath", "_imagingmath"})
+APPLICATION_SOURCES = ("ugreen_nas_admin.py", "nas_ssh.py", "nas_utils.py")
+
+
+def is_imagemath_artifact(name: str) -> bool:
+    """Return True when a module, archive entry or file name belongs to ImageMath.
+
+    Args:
+        name: Module path, archive table of contents entry or file name.
+
+    Returns:
+        Whether the name identifies Pillow ImageMath or its C extension.
+    """
+    lowered = name.replace("\\", "/").lower()
+    return "imagemath" in lowered or "imagingmath" in lowered
 
 
 def check_source_exclusion(root: Path) -> None:
@@ -18,7 +32,11 @@ def check_source_exclusion(root: Path) -> None:
     spec = (root / "packaging/UgreenNASAdmin.spec").read_text(encoding="utf-8")
     if not all(f'"{name}"' in spec for name in EXCLUDED) or "excludes=EXCLUDED_PIL_MODULES" not in spec:
         raise ValueError("Pillow ImageMath packaging exclusion is missing")
-    for path in (root / "ugreen_app").rglob("*.py"):
+    sources = [root / relative for relative in APPLICATION_SOURCES]
+    sources.extend((root / "ugreen_app").rglob("*.py"))
+    for path in sources:
+        if not path.is_file():
+            continue
         source = path.read_text(encoding="utf-8-sig")
         if "ImageMath" in source or "_imagingmath" in source:
             raise ValueError(f"ImageMath reference requires review: {path.relative_to(root)}")
@@ -45,16 +63,25 @@ def evaluate_report(report: dict, today: date) -> list[str]:
     return accepted
 
 
+def check_collected_files(portable: Path) -> None:
+    """Reject ImageMath files that PyInstaller collected next to the executable.
+
+    Args:
+        portable: Directory that contains ``UgreenNASAdmin.exe``.
+    """
+    if any(is_imagemath_artifact(path.name) for path in portable.rglob("*")):
+        raise ValueError("ImageMath found in collected files")
+
+
 def check_bundle(portable: Path) -> None:
     """Reject ImageMath in both the executable archive and collected files."""
     from PyInstaller.archive.readers import CArchiveReader
 
     archive = CArchiveReader(str(portable / "UgreenNASAdmin.exe"))
     pyz = archive.open_embedded_archive("PYZ.pyz")
-    if any("imagingmath" in name.lower() for name in (*archive.toc, *pyz.toc)):
+    if any(is_imagemath_artifact(str(name)) for name in (*archive.toc, *pyz.toc)):
         raise ValueError("ImageMath found in executable archive")
-    if any("imagingmath" in path.name.lower() for path in portable.rglob("*")):
-        raise ValueError("ImageMath found in collected files")
+    check_collected_files(portable)
 
 
 def main() -> int:

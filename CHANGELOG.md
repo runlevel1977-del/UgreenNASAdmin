@@ -1,5 +1,19 @@
 # Changelog — Ugreen NAS Admin
 
+## 23.8.94 — 2026-12-28
+
+### Deutsch
+
+- Der Windows-Build lässt Pillow ImageMath und die C-Erweiterung `_imagingmath` weg. Die App verwendet diese Module nicht.
+- Die Paketprüfung erkennt jetzt sowohl `ImageMath` als auch `_imagingmath` im Programmordner und im eingebetteten Python-Archiv.
+- Release 23.8.93 bleibt an den ursprünglichen Quellcommit gebunden. 23.8.94 ist der nachfolgende, prüfbare Stand.
+
+### English
+
+- The Windows build omits Pillow ImageMath and the C extension `_imagingmath`. The app does not use these modules.
+- The package check now detects both `ImageMath` and `_imagingmath` in the program folder and in the embedded Python archive.
+- Release 23.8.93 stays bound to its original source commit. 23.8.94 is the following, verifiable build.
+
 ## 23.8.93 — 2026-12-28
 
 ### Deutsch

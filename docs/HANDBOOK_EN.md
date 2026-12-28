@@ -55,7 +55,7 @@ Toggles risk mode. Critical buttons in multiple tabs depend on this.
 Changes the color scheme of the interface.
 
 - `ℹ Info`
-Opens the info dialog with document buttons (`README`, `Manual`, `CHANGELOG`, YouTube) and below them **Check for updates**, plus contact area. After a few seconds the app may offer a **setup update** when a newer GitHub release exists (downloads to the screenshot folder from Settings, otherwise beside the EXE / LocalAppData). Before launching the installer, the app verifies the **Ed25519 signature** (`.sig`), **signed update metadata** (installer identity + version), and the **SHA-256** digest; on mismatch the file is discarded.
+Opens the info dialog with document buttons (`README`, `Manual`, `CHANGELOG`, YouTube) and below them **Check for updates**, plus contact area. After a few seconds the app may offer a **setup update** when a newer GitHub release exists (downloads to the screenshot folder from Settings, otherwise beside the EXE / LocalAppData). Before launching the installer, the app verifies the **Ed25519 signature** (`.sig`), **signed update metadata** (installer identity + version), and the **SHA-256** digest; on mismatch the file is discarded. From **23.8.94** the Windows package omits the unused Pillow module **ImageMath**. An installation of 23.8.93 can move to 23.8.94 through the same update path.
 
 - `📸 Screenshot`
 Takes a screenshot of the app. Destination folder comes out`Settings -> Pfade -> Screenshot-Pfad`.
@@ -2559,6 +2559,7 @@ Other elements:
 - Support link
 - Email contact
 - About text
+- **Check for updates** verifies signature, metadata and SHA-256. From 23.8.94 ImageMath is not in the Windows package.
 
 ---
 

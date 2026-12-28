@@ -56,7 +56,9 @@ veröffentlichten Dateien unabhängig herunterladen und Hash/Signatur prüfen.
 Das Audit meldet für Pillow 13.0.0 CVE-2026-137940. Betroffen sind
 Ganzzahldivision und Modulo in ImageMath. Die App verwendet dieses Modul
 nicht. Der Build schließt PIL.ImageMath und PIL._imagingmath aus und prüft
-den erzeugten Programmordner und das eingebettete Python-Archiv.
+den erzeugten Programmordner und das eingebettete Python-Archiv. Die Prüfung
+erkennt sowohl den Modulnamen ImageMath als auch die C-Erweiterung
+_imagingmath. Release 23.8.94 ist der Stand, der diese Prüfung enthält.
 
 Die vollständigen Auditberichte bleiben als CI-Artefakte erhalten. Nur diese
 CVE für Pillow 13.0.0 wird bis einschließlich 27.01.2027 akzeptiert.

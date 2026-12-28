@@ -52,7 +52,7 @@ from ugreen_app.mixin_wishes import MixinWishes
 from ugreen_app.mixin_network_map import MixinNetworkMap
 from ugreen_app.i18n import cron_mappings_for_lang, translate
 
-__version__ = "23.8.93"
+__version__ = "23.8.94"
 
 class NASManager(
     MixinSafetyLock,

@@ -55,7 +55,7 @@ Wichtig zur Einordnung: In der aktuellen UI liegen die umfangreichen Verbindungs
   Wechselt das Farbschema der Oberfläche.
 
 - `ℹ Info`  
-  Öffnet den Info-Dialog mit Dokumentenbuttons (`README`, `Handbuch`, `CHANGELOG`, YouTube) und darunter dem Button **Nach Updates suchen**, plus Kontaktbereich. Bei neuer GitHub-Version fragt die App nach einigen Sekunden automatisch, ob das **Setup-Update** jetzt heruntergeladen werden soll (Download in den Screenshot-Zielordner aus Settings, sonst neben der EXE / LocalAppData). Vor dem Start des Installers prüft die App die **Ed25519-Signatur** (`.sig`), die **signierte Update-Metadaten** (Installer-Identität + Version) und die **SHA-256**-Prüfsumme; bei Fehler wird die Datei verworfen.
+  Öffnet den Info-Dialog mit Dokumentenbuttons (`README`, `Handbuch`, `CHANGELOG`, YouTube) und darunter dem Button **Nach Updates suchen**, plus Kontaktbereich. Bei neuer GitHub-Version fragt die App nach einigen Sekunden automatisch, ob das **Setup-Update** jetzt heruntergeladen werden soll (Download in den Screenshot-Zielordner aus Settings, sonst neben der EXE / LocalAppData). Vor dem Start des Installers prüft die App die **Ed25519-Signatur** (`.sig`), die **signierte Update-Metadaten** (Installer-Identität + Version) und die **SHA-256**-Prüfsumme; bei Fehler wird die Datei verworfen. Ab **23.8.94** enthält das Windows-Paket das ungenutzte Pillow-Modul **ImageMath** nicht. Wer 23.8.93 installiert hat, kann über denselben Update-Weg auf 23.8.94 wechseln.
 
 - `📸 Screenshot`  
   Erstellt einen Screenshot der App. Zielordner kommt aus `Settings -> Pfade -> Screenshot-Pfad`.
@@ -2559,6 +2559,7 @@ Weitere Elemente:
 - Supportlink
 - E-Mail-Kontakt
 - About-Text
+- **Nach Updates suchen** prüft Signatur, Metadaten und SHA-256. Ab 23.8.94 liegt ImageMath nicht im Windows-Paket.
 
 ---
 

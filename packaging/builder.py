@@ -4,6 +4,7 @@ import sys
 import time
 import hashlib
 import shutil
+from pathlib import Path
 
 # packaging/ → Projektroot
 PACK_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -17,6 +18,7 @@ if ROOT not in sys.path:
 if PACK_DIR not in sys.path:
     sys.path.insert(0, PACK_DIR)
 
+from tools.audit_release_dependencies import check_bundle, check_source_exclusion  # noqa: E402
 from tools.build_python import resolve_build_python  # noqa: E402
 
 
@@ -154,6 +156,13 @@ def build():
         em = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(os.path.getmtime(dist_exe)))
         print(f"Neue EXE: {dist_exe} ({em})")
         print(f"SHA256: {_sha256(dist_exe)}")
+        try:
+            check_source_exclusion(Path(ROOT))
+            check_bundle(Path(dist_dir))
+        except ValueError as exc:
+            print(f"FEHLER: ImageMath-Prüfung fehlgeschlagen: {exc}")
+            sys.exit(1)
+        print("ImageMath ist im Programmordner und im eingebetteten Archiv nicht enthalten.")
     else:
         print("WARNUNG: dist-EXE wurde nicht gefunden (Build unvollstaendig).")
         sys.exit(1)
